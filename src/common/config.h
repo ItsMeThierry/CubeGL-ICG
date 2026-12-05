@@ -75,14 +75,28 @@ struct Config {
     std::vector<CurvePoint> curve_erosao;
 
     // ciclo dia/noite
-    float day_duration_s = 240.0f;
-    float day_initial_t  = 0.35f;
+    float day_duration_s      = 240.0f;
+    float day_initial_t       = 0.35f;
+    float sun_orbit_tilt_deg  = 25.0f;
 
     // fog
     float fog_start_relative = 0.6f;
 
-    // sombreamento por face (usado no shader)
+    // iluminacao local, texel snap e lanternas (secao 5.4)
+    bool  pixel_lock        = true;
+    int   texels_per_block  = 16;
+    float ambient_min       = 0.04f;
+    int   lights_per_chunk  = 8;
+    float lantern_radius    = 12.0f;
+    float lantern_intensity = 1.5f;
     FaceShading face_shading;
+
+    // shadow map (secao 5.5)
+    bool  shadows_enabled     = true;
+    int   shadow_resolution   = 2048;
+    float shadow_range_blocks = 64.0f;
+    float shadow_hysteresis   = 8.0f;
+    int   shadow_sun_steps    = 180;
 };
 
 // Carrega o config.json do diretorio de trabalho. Se falhar, mantem os

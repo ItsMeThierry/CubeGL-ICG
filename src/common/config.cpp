@@ -123,14 +123,12 @@ void read_curve(const json& j, const char* name,
     if (!pts.empty()) dst = std::move(pts);
 }
 
-// --- sombreamento por face ---
+// --- pesos de ambiente por face ---
 
-void read_shading(const json& j, FaceShading& fs) {
-    const json* s = nullptr;
-    if (!get_section(j, "sombreamento_faces", s)) return;
+void read_face_weights_obj(const json& obj, FaceShading& fs) {
     auto rd = [&](const char* k, float& dst) {
-        if (s->contains(k) && (*s)[k].is_number())
-            dst = (*s)[k].get<float>();
+        if (obj.contains(k) && obj[k].is_number())
+            dst = obj[k].get<float>();
     };
     rd("topo",  fs.topo);
     rd("base",  fs.base);
@@ -138,6 +136,41 @@ void read_shading(const json& j, FaceShading& fs) {
     rd("oeste", fs.oeste);
     rd("sul",   fs.sul);
     rd("norte", fs.norte);
+}
+
+void read_lighting(const json& j, Config& out) {
+    // Retrocompatibilidade com "sombreamento_faces" da semana 1.
+    const json* legacy = nullptr;
+    if (get_section(j, "sombreamento_faces", legacy)) {
+        read_face_weights_obj(*legacy, out.face_shading);
+    }
+
+    const json* ilum = nullptr;
+    if (!get_section(j, "iluminacao", ilum)) return;
+
+    read_bool (j, "iluminacao", "pixel_lock",       out.pixel_lock);
+    read_int  (j, "iluminacao", "texels_por_bloco", out.texels_per_block);
+    read_float(j, "iluminacao", "ambiente_minimo",  out.ambient_min);
+    read_int  (j, "iluminacao", "luzes_por_chunk",  out.lights_per_chunk);
+
+    if (ilum->contains("lanternas") && (*ilum)["lanternas"].is_object()) {
+        const json& lan = (*ilum)["lanternas"];
+        if (lan.contains("raio") && lan["raio"].is_number())
+            out.lantern_radius = lan["raio"].get<float>();
+        if (lan.contains("intensidade") && lan["intensidade"].is_number())
+            out.lantern_intensity = lan["intensidade"].get<float>();
+    }
+    if (ilum->contains("peso_ambiente_face") && (*ilum)["peso_ambiente_face"].is_object()) {
+        read_face_weights_obj((*ilum)["peso_ambiente_face"], out.face_shading);
+    }
+}
+
+void read_shadows(const json& j, Config& out) {
+    read_bool (j, "sombras", "ativas",                 out.shadows_enabled);
+    read_int  (j, "sombras", "resolucao",              out.shadow_resolution);
+    read_float(j, "sombras", "alcance_blocos",         out.shadow_range_blocks);
+    read_float(j, "sombras", "histerese_blocos",       out.shadow_hysteresis);
+    read_int  (j, "sombras", "passos_direcao_por_dia", out.shadow_sun_steps);
 }
 
 } // namespace
@@ -188,14 +221,24 @@ bool config_load(const char* path, Config& out) {
     read_curve(j, "erosao",           out.curve_erosao);
 
     // ciclo dia/noite
-    read_float(j, "ciclo_dia", "duracao_segundos", out.day_duration_s);
-    read_float(j, "ciclo_dia", "hora_inicial",     out.day_initial_t);
+    read_float(j, "ciclo_dia", "duracao_segundos",        out.day_duration_s);
+    read_float(j, "ciclo_dia", "hora_inicial",            out.day_initial_t);
+    read_float(j, "ciclo_dia", "inclinacao_orbita_graus", out.sun_orbit_tilt_deg);
 
     // fog
     read_float(j, "fog", "inicio_relativo", out.fog_start_relative);
 
-    // sombreamento por face
-    read_shading(j, out.face_shading);
+    // iluminacao e sombras
+    read_lighting(j, out);
+    read_shadows(j, out);
+
+    // Limites seguros
+    if (out.texels_per_block < 1) out.texels_per_block = 16;
+    out.lights_per_chunk  = std::clamp(out.lights_per_chunk, 0, 16);
+    out.shadow_resolution = std::clamp(out.shadow_resolution, 256, 4096);
+    if (out.shadow_sun_steps < 1) out.shadow_sun_steps = 180;
+    if (out.shadow_range_blocks < 8.0f) out.shadow_range_blocks = 8.0f;
+    if (out.lantern_radius < 1.0f) out.lantern_radius = 1.0f;
 
     return true;
 }
