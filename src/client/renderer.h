@@ -11,6 +11,29 @@
 #include <vector>
 #include <cstdint>
 
+class ShadowMap;
+
+struct LightingParams {
+    glm::vec3 sun_dir{0.0f, 1.0f, 0.0f};
+    glm::vec3 sun_color{1.0f, 1.0f, 1.0f};
+    glm::vec3 ambient_color{0.6f, 0.7f, 0.8f};
+    float     ambient_min = 0.04f;
+    float     fog_start = 1e9f;
+    float     fog_end = 1e9f + 1.0f;
+    glm::vec3 fog_color{0.75f, 0.89f, 1.0f};
+    FaceShading shading{};
+    bool      pixel_lock = true;
+    int       texels_per_block = 16;
+    GLuint    heightmap_tex = 0;
+    int       heightmap_size = 0;
+    bool      shadows_enabled = true;
+    GLuint    shadow_tex = 0;
+    glm::mat4 light_vp{1.0f};
+    glm::vec3 shadow_center{0.0f};
+    float     shadow_half_extent = 64.0f;
+    float     shadow_bias = 1.0f / 16.0f;
+};
+
 // ---------------------------------------------------------------------------
 // Renderer dos chunks. Um VAO/VBO/EBO por mesh (opaco e transparente) por
 // chunk. Faz upload a partir de ChunkMeshUpdate, libera em ChunkUnload e
@@ -52,11 +75,10 @@ public:
     // por chunk e (chunk_origem - cam_pos) para manter precisao numerica.
     void draw(const glm::mat4& view, const glm::mat4& proj,
               const glm::vec3& cam_pos,
-              float time_of_day,
-              const glm::vec3& sky_intensity_color,
-              float fog_start, float fog_end,
-              const glm::vec3& fog_color,
-              const FaceShading& shading);
+              const LightingParams& lp);
+
+    // Passe de sombra: desenha somente os meshes opacos no FBO de profundidade.
+    void draw_shadow_pass(const ShadowMap& shadow) const;
 
     // Quantos chunks passaram pelo frustum culling no ultimo frame (opacos e
     // transparentes). Usado no HUD para medir o culling.
@@ -74,15 +96,25 @@ private:
     struct ChunkGpu {
         GpuMesh opaque;
         GpuMesh transparent;
+        std::vector<PointLight> own_lights;
+        std::vector<PointLight> nearby_lights;
+        bool lights_dirty = true;
     };
 
     void destroy_mesh(GpuMesh& m);
     void upload_one(GpuMesh& m,
                     const std::vector<Vertex>& verts,
                     const std::vector<std::uint32_t>& idx);
+    void mark_neighbors_lights_dirty(const ChunkPos& cp);
+    void rebuild_chunk_lights(const ChunkPos& cp, ChunkGpu& g);
+    void upload_chunk_lights(const ChunkPos& cp, ChunkGpu& g);
 
     GLuint prog_ = 0;
     GLuint tex_array_ = 0;
+
+    int   max_lights_per_chunk_ = 8;
+    float lantern_radius_       = 12.0f;
+    float lantern_intensity_    = 1.5f;
 
     std::unordered_map<ChunkPos, ChunkGpu, ChunkPosHash> chunks_;
 
@@ -91,19 +123,38 @@ private:
         GLint model = -1;
         GLint view = -1;
         GLint proj = -1;
-        GLint time_of_day = -1;
-        GLint sky_color = -1;
+        GLint chunk_origin = -1;
+        GLint sun_dir = -1;
+        GLint sun_color = -1;
+        GLint ambient_color = -1;
+        GLint ambient_min = -1;
         GLint fog_start = -1;
         GLint fog_end = -1;
         GLint fog_color = -1;
-        GLint face_shading = -1;   // vec3 no array de 6? ver 8b
+        GLint face_shading = -1;
+        GLint emissive = -1;
+        GLint pixel_lock = -1;
+        GLint texels_per_block = -1;
         GLint tex_array = -1;
+        GLint shadow = -1;
+        GLint shadows_enabled = -1;
+        GLint light_vp = -1;
+        GLint shadow_center = -1;
+        GLint shadow_half_extent = -1;
+        GLint shadow_bias = -1;
+        GLint heightmap = -1;
+        GLint heightmap_size = -1;
+        GLint light_count = -1;
+        GLint light_pos = -1;
+        GLint light_color = -1;
+        GLint lantern_radius = -1;
+        GLint lantern_intensity = -1;
     } uni_;
 
     struct TranspDraw {
         float dist2;
         ChunkPos pos;
-        const GpuMesh* mesh;
+        ChunkGpu* gpu;
     };
     std::vector<TranspDraw> transp_order_;
 
