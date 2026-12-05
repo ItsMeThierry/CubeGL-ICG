@@ -3,6 +3,7 @@
 #include "types.h"
 #include "blocks.h"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -89,14 +90,34 @@ struct PlayerSnapshot {
     BlockID selected_block = 1;
 };
 
+struct PointLight {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float r = 0.0f, g = 0.0f, b = 0.0f;
+
+    bool operator==(const PointLight& o) const {
+        return x == o.x && y == o.y && z == o.z &&
+               r == o.r && g == o.g && b == o.b;
+    }
+};
+
 struct ChunkMeshUpdate {
     ChunkPos pos{};
     std::vector<Vertex>        opaque_vertices;
     std::vector<std::uint32_t> opaque_indices;
     std::vector<Vertex>        transparent_vertices;
     std::vector<std::uint32_t> transparent_indices;
+    std::vector<PointLight>    lights;
 };
 
 struct ChunkUnload {
     ChunkPos pos{};
+};
+
+// Altura da superficie (bloco opaco mais alto + 1) das 32x32 colunas de um
+// chunk (cx, cz), em ordem x + z * 32. Valores em [0, WORLD_HEIGHT].
+struct HeightmapUpdate {
+    std::int16_t cx = 0;
+    std::int16_t cz = 0;
+    std::array<std::uint16_t,
+               world_const::CHUNK_SIZE * world_const::CHUNK_SIZE> heights{};
 };
