@@ -40,6 +40,7 @@ bool Backend::init(const char* config_path) {
     time_of_day_  = cfg_.day_initial_t;
     day_duration_ = cfg_.day_duration_s;
 
+    update_raycast();
     publish_snapshot();
 
     return true;
@@ -57,6 +58,7 @@ void Backend::stop() {
     input_queue_.shutdown();
     mesh_queue_.shutdown();
     unload_queue_.shutdown();
+    heightmap_queue_.shutdown();
     if (thread_.joinable()) thread_.join();
 }
 
@@ -77,6 +79,7 @@ void Backend::run() {
 void Backend::tick(float dt) {
     // 1. Input.
     InputState agg{};
+    agg.selected_block = selected_block_;
     InputState one;
     while (input_queue_.try_pop(one)) {
         agg.move_forward += one.move_forward;
@@ -165,8 +168,73 @@ void Backend::handle_input(const InputState& in, float dt) {
         else                          time_scale_ =  1.0f;
     }
 
-    (void)in.break_pressed;
-    (void)in.place_pressed;
+    if (block_is_placeable(in.selected_block)) {
+        selected_block_ = in.selected_block;
+    }
+
+    update_raycast();
+
+    if (in.break_pressed && last_hit_.hit) {
+        edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, block_id::AR);
+        update_raycast();
+    }
+
+    if (in.place_pressed && last_hit_.hit && last_hit_.face >= 0 &&
+        block_is_placeable(selected_block_)) {
+        const int py = last_hit_.prev_y;
+        if (py >= 0 && py < world_const::WORLD_HEIGHT) {
+            BlockID cur = world_.get_block(last_hit_.prev_x, py, last_hit_.prev_z);
+            if (cur == block_id::AR || cur == block_id::AGUA) {
+                edit_block(last_hit_.prev_x, py, last_hit_.prev_z, selected_block_);
+                update_raycast();
+            }
+        }
+    }
+}
+
+void Backend::update_raycast() {
+    const float deg2rad = 3.14159265358979323846f / 180.0f;
+    const float p = player_.pitch * deg2rad;
+    const float y = player_.yaw * deg2rad;
+    const float dx = std::cos(p) * std::cos(y);
+    const float dy = std::sin(p);
+    const float dz = std::cos(p) * std::sin(y);
+
+    last_hit_ = raycast_dda(world_,
+                            player_.px, player_.py, player_.pz,
+                            dx, dy, dz,
+                            cfg_.player_raycast_range);
+}
+
+void Backend::enqueue_priority_mesh(const ChunkPos& cp) {
+    if (mesh_pending_.insert(cp).second) {
+        mesh_queue_internal_.push_front(cp);
+    }
+}
+
+void Backend::edit_block(int wx, int wy, int wz, BlockID new_id) {
+    world_.set_block(wx, wy, wz, new_id);
+
+    const ChunkPos edited_cp = world_to_chunk(wx, wy, wz);
+    publish_column_heightmap(edited_cp.x, edited_cp.z);
+
+    std::vector<ChunkPos> affected;
+    mesher_.compute_affected_chunks(world_, wx, wy, wz, affected);
+    for (const auto& cp : affected) {
+        Chunk* c = world_.get_chunk(cp);
+        if (c && c->generated) {
+            c->needsMesh = true;
+            enqueue_priority_mesh(cp);
+        }
+    }
+}
+
+void Backend::publish_column_heightmap(std::int16_t cx, std::int16_t cz) {
+    HeightmapUpdate hm;
+    hm.cx = cx;
+    hm.cz = cz;
+    world_.compute_column_heightmap(cx, cz, hm.heights);
+    heightmap_queue_.push(std::move(hm));
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +254,8 @@ void Backend::process_generation(int budget) {
         generator_.generate_chunk(cp, *c);
         c->generated = true;
         c->needsMesh = true;
+
+        publish_column_heightmap(cp.x, cp.z);
 
         // Vizinhos ja gerados precisam remeshar: antes deste chunk gerar,
         // as faces deles contra este lado foram omitidas (vizinho vazio).
@@ -288,6 +358,7 @@ void Backend::process_meshing(int budget) {
         up.opaque_indices       = std::move(md.opaque_indices);
         up.transparent_vertices = std::move(md.transparent_vertices);
         up.transparent_indices  = std::move(md.transparent_indices);
+        up.lights               = std::move(md.lights);
         mesh_queue_.push(std::move(up));
 
         ++done;
@@ -301,8 +372,13 @@ void Backend::process_meshing(int budget) {
 void Backend::publish_snapshot() {
     PlayerSnapshot s;
     player_.fill_snapshot(s);
-    s.time_of_day   = time_of_day_;
-    s.selected_block = 1;
+    s.time_of_day    = time_of_day_;
+    s.selected_block = selected_block_;
+    s.has_target     = last_hit_.hit;
+    s.target_x       = last_hit_.bx;
+    s.target_y       = last_hit_.by;
+    s.target_z       = last_hit_.bz;
+    s.target_face    = last_hit_.face;
 
     s.chunk_x = (std::int32_t)floor_div((int)std::floor(player_.px),
                                         world_const::CHUNK_SIZE);
