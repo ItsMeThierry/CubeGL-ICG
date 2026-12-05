@@ -19,6 +19,12 @@ constexpr BlockID LANTERNA_AZUL = 8;
 constexpr BlockID LANTERNA_VERD = 9;
 constexpr BlockID VIDRO         = 10;
 constexpr int     COUNT         = 11;
+
+// Teclas 1..9 mapeiam para os 9 blocos colocaveis (sem Ar nem Agua).
+constexpr BlockID PLACEABLE_KEYS[9] = {
+    PEDRA, TERRA, GRAMA, AREIA, NEVE,
+    LANTERNA_VERM, LANTERNA_AZUL, LANTERNA_VERD, VIDRO
+};
 } // namespace block_id
 
 // Camadas do texture array
@@ -44,6 +50,10 @@ struct BlockInfo {
     std::uint8_t emit_r = 0;
     std::uint8_t emit_g = 0;
     std::uint8_t emit_b = 0;
+    // Cor RGB normalizada [0, 1] da luz pontual (secao 4.2 v0.5).
+    float light_r = 0.0f;
+    float light_g = 0.0f;
+    float light_b = 0.0f;
     // Camada da textura por face. Ordem: topo, base, leste(+X), oeste(-X),
     // sul(+Z), norte(-Z).
     std::uint8_t tex_top    = 0;
@@ -66,3 +76,6 @@ inline bool block_is_opaque(BlockID id)      { return block_info(id).opaque; }
 inline bool block_is_transparent(BlockID id) { return block_info(id).transparent; }
 inline bool block_is_air(BlockID id)         { return id == block_id::AR; }
 inline bool block_emits_light(BlockID id)    { return block_info(id).emits_light(); }
+inline bool block_is_placeable(BlockID id) {
+    return id != block_id::AR && id != block_id::AGUA && id < block_id::COUNT;
+}
