@@ -1,0 +1,9 @@
+{
+  "nome": "nevado",
+  "prioridade": 10,
+  "temperatura":      { "min": -1.0, "max": -0.33 },
+  "continentalidade": { "min": -0.15, "max": 1.0 },
+  "bloco_superficie": 5,
+  "bloco_subsolo": 2,
+  "profundidade_subsolo": 4
+}

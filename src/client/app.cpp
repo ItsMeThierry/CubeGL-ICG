@@ -191,11 +191,14 @@ void ClientApp::run() {
             std::snprintf(text, sizeof(text),
                 "FPS: %d\nPos: %.1f %.1f %.1f\nYaw: %.1f  Pitch: %.1f\n"
                 "Chunk: %d %d %d  Loaded: %d\n"
+                "Bioma: %s (T:%.2f E:%.2f C:%.2f)\n"
                 "Drawn: %d  (transp: %d)\n"
                 "Time: %.2f  Bloco: %u\n"
                 "[F3] HUD  [ESC] Sair",
                 fps_value, snap.px, snap.py, snap.pz, snap.yaw, snap.pitch,
                 snap.chunk_x, snap.chunk_y, snap.chunk_z, snap.chunks_loaded,
+                snap.biome_name ? snap.biome_name : "?",
+                snap.biome_temp, snap.biome_eros, snap.biome_cont,
                 chunk_renderer_.last_frame_drawn(),
                 chunk_renderer_.last_frame_drawn_transparent(),
                 snap.time_of_day, (unsigned)selected_block_);

@@ -5,21 +5,42 @@
 
 #include <cstdint>
 #include <memory>
-#include <vector>
+#include <string>
 #include <utility>
+#include <vector>
 
 // Forward declaration para nao vazar o FastNoiseLite no header.
 class FastNoiseLite;
 
-// Gerador de mundo (semana 2, versao provisoria 2D).
+// Faixa [min, max] de um parametro climatico/geografico de bioma.
+struct BiomeRange {
+    float min = -1.0e9f;
+    float max =  1.0e9f;
+
+    bool contains(float v) const { return v >= min && v <= max; }
+};
+
+// Definicao de um bioma carregado de biomas/*.json (RF-04).
+struct Biome {
+    std::string name             = "planicie";
+    int         priority         = 0;
+    BiomeRange  temperature      = {};
+    BiomeRange  erosion          = {};
+    BiomeRange  continentalness  = {};
+    BlockID     surface_block    = block_id::GRAMA;
+    BlockID     subsurface_block = block_id::TERRA;
+    int         subsurface_depth = 4;
+};
+
+// Gerador de mundo procedural (semana 4, sem cavernas por enquanto).
 //
-// Cobre apenas o que a "Parte 3" da semana 1 precisa: um terreno simples por
-// altura 2D, deterministico para uma seed. Biomas em JSON, cavernas,
-// erosao avancada etc. entram na semana 2; este header ja reserva os pontos
-// de extensao.
+// Usa quatro mapas 2D de Perlin/FBM (continentalidade, erosao, temperatura
+// e relevo), curvas de altura por partes do config.json e biomas carregados
+// de biomas/*.json.
 //
-// O gerador e SEM ESTADO por chunk: gerar_chunk(cp) so depende de (cp, seed).
-// Isso permite regenerar um chunk nao modificado sem salvar em disco.
+// O gerador e SEM ESTADO por chunk: generate_chunk(cp, chunk) so depende de
+// (cp, seed, biomas). Isso permite regenerar um chunk nao modificado sem
+// salvar em disco.
 
 class Generator {
 public:
@@ -29,8 +50,9 @@ public:
     Generator(const Generator&) = delete;
     Generator& operator=(const Generator&) = delete;
 
-    // Inicializa com a config. Deriva uma seed por mapa a partir de cfg.seed.
-    void init(const Config& cfg);
+    // Inicializa com a config e carrega os biomas de `biomes_dir`.
+    // Deriva uma seed por mapa a partir de cfg.seed.
+    void init(const Config& cfg, const char* biomes_dir = "biomas");
 
     // Preenche os blocos do chunk `cp` (que ja deve existir e estar zerado).
     // Nao mexe em luz: a iluminacao e responsabilidade de outra parte.
@@ -39,6 +61,18 @@ public:
     // Altura da superficie do terreno na coluna (wx, wz), em coordenadas de
     // mundo. Util para posicionar o jogador e (mais tarde) arvores.
     int surface_height_at(int wx, int wz) const;
+
+    // Nome do bioma na coluna (wx, wz). Ponteiro valido enquanto Generator
+    // existir (e init() nao for chamado novamente).
+    const char* biome_name_at(int wx, int wz) const;
+
+    struct BiomeSample {
+        const char* name = "?";
+        float temperature     = 0.0f;
+        float erosion         = 0.0f;
+        float continentalness = 0.0f;
+    };
+    BiomeSample biome_sample_at(int wx, int wz) const;
 
 private:
     // --- ruido 2D ---
@@ -52,12 +86,13 @@ private:
     static float eval_curve(const std::vector<std::pair<float, float>>& c,
                             float x);
 
-    // Altura final do terreno na coluna (inteira, ja com clamp).
-    int compute_height(int wx, int wz) const;
+    // --- biomas ---
+    void load_biomes(const char* biomes_dir);
+    const Biome& select_biome(float cont, float eros, float temp) const;
 
-    // Bloco de superficie escolhido pela temperatura (bioma simplificado).
-    BlockID surface_block(float temperatura) const;
-    BlockID subsurface_block(float temperatura) const;
+    // Altura final do terreno na coluna (inteira, ja com clamp).
+    int compute_height_from_samples(float cont, float eros, float rel) const;
+    int compute_height(int wx, int wz) const;
 
     Config cfg_{};
 
@@ -67,6 +102,7 @@ private:
     std::unique_ptr<FastNoiseLite> noise_temp_;
     std::unique_ptr<FastNoiseLite> noise_rel_;
 
-    // Profundidade do subsolo (fixo nesta versao; biomas JSON na semana 2).
-    int subsurface_depth_ = 4;
+    // Biomas ordenados por prioridade decrescente.
+    std::vector<Biome> biomes_;
+    Biome              fallback_biome_{};
 };

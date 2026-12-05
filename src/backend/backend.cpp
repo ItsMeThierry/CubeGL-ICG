@@ -311,7 +311,12 @@ void Backend::publish_snapshot() {
     s.chunk_z = (std::int32_t)floor_div((int)std::floor(player_.pz),
                                         world_const::CHUNK_SIZE);
     s.chunks_loaded = (std::int32_t)world_.chunks().size();
-    s.biome_name = "?";
+    auto bs = generator_.biome_sample_at((int)std::floor(player_.px),
+                                         (int)std::floor(player_.pz));
+    s.biome_name = bs.name;
+    s.biome_temp = bs.temperature;
+    s.biome_eros = bs.erosion;
+    s.biome_cont = bs.continentalness;
 
     std::lock_guard<std::mutex> lk(snapshot_mutex_);
     last_snapshot_ = s;

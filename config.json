@@ -13,7 +13,7 @@
     "alcance_raycast": 8
   },
   "mundo": {
-    "seed": 12345,
+    "seed": 12345678,
     "nome": "mundo1",
     "raio_chunks": 5,
     "nivel_do_mar": 96,
@@ -28,8 +28,8 @@
     "tuneis":           { "frequencia": 0.0150, "oitavas": 1, "epsilon": 0.05 }
   },
   "curvas": {
-    "continentalidade": [[-1.0, 60], [-0.15, 94], [0.0, 100], [1.0, 125]],
-    "erosao":           [[-1.0, 140], [0.0, 40], [1.0, 4]]
+    "continentalidade": [[-1.0, 60], [-0.2, 60], [-0.15, 94], [0.0, 100], [1.0, 100]],
+    "erosao":           [[-1.0, 140], [0.0, 40], [0.5, 0], [1.0, 0]]
   },
   "ciclo_dia": {
     "duracao_segundos": 240,
