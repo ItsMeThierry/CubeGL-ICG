@@ -3,9 +3,10 @@
 #include "chunk.h"
 #include "config.h"
 
+#include <array>
+#include <cstdint>
 #include <unordered_map>
 #include <vector>
-#include <cstdint>
 
 // World: dono dos chunks carregados. Somente a thread do backend acessa.
 // Nesta parte (semana 1) NAO ha geracao nem persistencia: os chunks sao
@@ -48,6 +49,13 @@ public:
     std::unordered_map<ChunkPos, Chunk, ChunkPosHash>& chunks_mutable() {
         return chunks_;
     }
+
+    // Calcula o heightmap (bloco opaco mais alto + 1) para as 32x32 colunas
+    // de (cx, cz). Ordem x + z * 32. Usado para iluminacao no client (RF-14).
+    void compute_column_heightmap(
+        std::int16_t cx, std::int16_t cz,
+        std::array<std::uint16_t,
+                   world_const::CHUNK_SIZE * world_const::CHUNK_SIZE>& out) const;
 
     // Limites do mundo carregado (em blocos de mundo).
     const Config& config() const { return cfg_; }
