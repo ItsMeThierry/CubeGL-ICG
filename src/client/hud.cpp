@@ -28,6 +28,17 @@ bool Hud::init() {
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
 
+    glGenVertexArrays(1, &cross_vao);
+    glGenBuffers(1, &cross_vbo);
+    glBindVertexArray(cross_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, cross_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(12 * 6 * sizeof(float)), nullptr, GL_DYNAMIC_DRAW);
+
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(2 * sizeof(float)));
+
     glBindVertexArray(0);
     return true;
 }
@@ -76,10 +87,58 @@ void Hud::draw(int width, int height, const char* text) {
     glEnable(GL_DEPTH_TEST);
 }
 
+void Hud::draw_crosshair(int width, int height) {
+    if (!program || width <= 0 || height <= 0) return;
+
+    const float cx = (float)width * 0.5f;
+    const float cy = (float)height * 0.5f;
+
+    // Dois retangulos finos (12x2 e 2x12 px) formando "+" no centro da tela.
+    const float verts[12 * 6] = {
+        // Barra horizontal
+        cx - 6.0f, cy - 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 6.0f, cy - 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 6.0f, cy + 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx - 6.0f, cy - 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 6.0f, cy + 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx - 6.0f, cy + 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        // Barra vertical
+        cx - 1.0f, cy - 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 1.0f, cy - 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 1.0f, cy + 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx - 1.0f, cy - 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx + 1.0f, cy + 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        cx - 1.0f, cy + 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+    };
+
+    glUseProgram(program);
+    glUniform2f(u_screen, (float)width, (float)height);
+
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    // Inversao de cor: visivel sobre qualquer fundo (RF-22).
+    glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ZERO);
+
+    glBindVertexArray(cross_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, cross_vbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(verts), verts);
+    glDrawArrays(GL_TRIANGLES, 0, 12);
+    glBindVertexArray(0);
+
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+}
+
 void Hud::destroy() {
+    if (cross_vbo) glDeleteBuffers(1, &cross_vbo);
+    if (cross_vao) glDeleteVertexArrays(1, &cross_vao);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
     if (program) shader_destroy(program);
+    cross_vbo = cross_vao = 0;
     vbo = vao = program = 0;
     u_screen = -1;
 }
