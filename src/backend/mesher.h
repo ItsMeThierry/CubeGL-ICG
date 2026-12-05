@@ -27,12 +27,14 @@ struct MeshData {
     std::vector<std::uint32_t> opaque_indices;
     std::vector<Vertex>        transparent_vertices;
     std::vector<std::uint32_t> transparent_indices;
+    std::vector<PointLight>    lights;
 
     void clear() {
         opaque_vertices.clear();
         opaque_indices.clear();
         transparent_vertices.clear();
         transparent_indices.clear();
+        lights.clear();
     }
 
     bool empty() const {
