@@ -17,7 +17,8 @@
     "nome": "mundo1",
     "raio_chunks": 5,
     "nivel_do_mar": 96,
-    "margem_superficie_cavernas": 6
+    "margem_superficie_cavernas": 6,
+    "features_ativas": true
   },
   "ruido": {
     "continentalidade": { "frequencia": 0.0008, "oitavas": 4 },

@@ -2,7 +2,8 @@
   "nome": "oceano",
   "prioridade": 30,
   "continentalidade": { "min": -1.0, "max": -0.15 },
-  "bloco_superficie": 4,
-  "bloco_subsolo": 4,
-  "profundidade_subsolo": 4
+  "bloco_superficie": "areia",
+  "bloco_subsolo": "areia",
+  "profundidade_subsolo": 4,
+  "pasta_features": "features/oceano"
 }

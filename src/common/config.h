@@ -66,6 +66,7 @@ struct Config {
     int  chunk_radius        = 5;
     int  sea_level           = 96;
     int  cave_surface_margin = 6;
+    bool features_enabled    = true;
 
     // ruido
     NoiseConfig noise;

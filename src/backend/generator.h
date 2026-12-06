@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "chunk.h"
+#include "biome_features.h"
 
 #include <cstdint>
 #include <memory>
@@ -30,6 +31,8 @@ struct Biome {
     BlockID     surface_block    = block_id_or("grama");
     BlockID     subsurface_block = block_id_or("terra");
     int         subsurface_depth = 4;
+    std::vector<std::string> feature_dirs;
+    std::vector<Feature>     features;
 };
 
 // Gerador de mundo procedural (semana 4, sem cavernas por enquanto).
@@ -74,6 +77,16 @@ public:
     };
     BiomeSample biome_sample_at(int wx, int wz) const;
 
+    // Informacoes completas da coluna (wx, wz) sem precisar gerar o chunk.
+    struct ColumnInfo {
+        int          height          = 1;
+        const Biome* biome           = nullptr;
+        float        temperature     = 0.0f;
+        float        erosion         = 0.0f;
+        float        continentalness = 0.0f;
+    };
+    ColumnInfo column_info_at(int wx, int wz) const;
+
 private:
     // --- ruido 2D ---
     float sample_continentalidade(float wx, float wz) const;
@@ -105,4 +118,5 @@ private:
     // Biomas ordenados por prioridade decrescente.
     std::vector<Biome> biomes_;
     Biome              fallback_biome_{};
+    int                max_feature_reach_xz_ = 0;
 };

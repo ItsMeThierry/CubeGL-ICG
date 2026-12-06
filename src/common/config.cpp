@@ -209,9 +209,10 @@ bool config_load(const char* path, Config& out) {
     // mundo
     read_u32(j, "mundo", "seed",         out.seed);
     read_str(j, "mundo", "nome",         out.world_name);
-    read_int(j, "mundo", "raio_chunks",  out.chunk_radius);
-    read_int(j, "mundo", "nivel_do_mar", out.sea_level);
-    read_int(j, "mundo", "margem_superficie_cavernas", out.cave_surface_margin);
+    read_int (j, "mundo", "raio_chunks",  out.chunk_radius);
+    read_int (j, "mundo", "nivel_do_mar", out.sea_level);
+    read_int (j, "mundo", "margem_superficie_cavernas", out.cave_surface_margin);
+    read_bool(j, "mundo", "features_ativas", out.features_enabled);
 
     // ruido
     read_noise(j, out.noise);

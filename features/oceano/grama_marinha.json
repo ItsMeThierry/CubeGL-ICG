@@ -1,0 +1,8 @@
+{
+  "nome": "grama_marinha",
+  "tipo": "planta",
+  "ordem": 20,
+  "distribuicao": { "modo": "coluna", "probabilidade": 0.12 },
+  "colocacao": { "bloco_base": ["areia"], "meio": "agua", "agua_acima_min": 2 },
+  "geracao": { "bloco": "grama_marinha" }
+}

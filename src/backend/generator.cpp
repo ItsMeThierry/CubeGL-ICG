@@ -101,20 +101,22 @@ bool parse_biome_file(const std::filesystem::path& path, Biome& out) {
     read_range(j, "erosao",           out.erosion);
     read_range(j, "continentalidade", out.continentalness);
 
+    const std::string path_str = path.string();
     auto read_block = [&](const char* key, BlockID& dst) {
         if (!j.contains(key)) return;
-        if (!j[key].is_number_integer()) {
-            std::fprintf(stderr, "[biomas] '%s.%s' deveria ser inteiro\n",
-                         out.name.c_str(), key);
+        if (!j[key].is_string()) {
+            std::fprintf(stderr, "[biomas] '%s' (campo '%s'): deveria ser nome interno do bloco (string)\n",
+                         path_str.c_str(), key);
             return;
         }
-        int id = j[key].get<int>();
-        if (id < 0 || id >= block_id::MAX_BLOCKS) {
-            std::fprintf(stderr, "[biomas] '%s.%s' ID de bloco invalido (%d)\n",
-                         out.name.c_str(), key, id);
+        const std::string bname = j[key].get<std::string>();
+        BlockID id = block_id::AR;
+        if (!block_find_id(bname, id)) {
+            std::fprintf(stderr, "[biomas] '%s' (campo '%s'): bloco '%s' nao existe\n",
+                         path_str.c_str(), key, bname.c_str());
             return;
         }
-        dst = (BlockID)id;
+        dst = id;
     };
 
     read_block("bloco_superficie", out.surface_block);
@@ -123,6 +125,27 @@ bool parse_biome_file(const std::filesystem::path& path, Biome& out) {
     if (j.contains("profundidade_subsolo") &&
         j["profundidade_subsolo"].is_number_integer()) {
         out.subsurface_depth = std::max(0, j["profundidade_subsolo"].get<int>());
+    }
+
+    if (j.contains("pasta_features")) {
+        const auto& pf = j["pasta_features"];
+        if (pf.is_string()) {
+            out.feature_dirs.push_back(pf.get<std::string>());
+        } else if (pf.is_array()) {
+            for (const auto& item : pf) {
+                if (item.is_string()) {
+                    out.feature_dirs.push_back(item.get<std::string>());
+                } else {
+                    std::fprintf(stderr,
+                        "[biomas] '%s' (campo 'pasta_features'): itens devem ser strings\n",
+                        path_str.c_str());
+                }
+            }
+        } else {
+            std::fprintf(stderr,
+                "[biomas] '%s' (campo 'pasta_features'): deveria ser string ou lista de strings\n",
+                path_str.c_str());
+        }
     }
 
     return true;
@@ -161,6 +184,7 @@ void Generator::init(const Config& cfg, const char* biomes_dir) {
 void Generator::load_biomes(const char* biomes_dir) {
     biomes_.clear();
     fallback_biome_ = Biome{};
+    max_feature_reach_xz_ = 0;
 
     if (!biomes_dir) return;
 
@@ -186,6 +210,11 @@ void Generator::load_biomes(const char* biomes_dir) {
     for (const auto& path : files) {
         Biome b;
         if (parse_biome_file(path, b)) {
+            if (!b.feature_dirs.empty()) {
+                int biome_reach = 0;
+                load_features_from_dirs(b.feature_dirs, b.name, b.features, biome_reach);
+                max_feature_reach_xz_ = std::max(max_feature_reach_xz_, biome_reach);
+            }
             biomes_.push_back(std::move(b));
         }
     }
@@ -300,6 +329,21 @@ const char* Generator::biome_name_at(int wx, int wz) const {
     return biome_sample_at(wx, wz).name;
 }
 
+Generator::ColumnInfo Generator::column_info_at(int wx, int wz) const {
+    const float cont = sample_continentalidade((float)wx, (float)wz);
+    const float eros = sample_erosao((float)wx, (float)wz);
+    const float temp = sample_temperatura((float)wx, (float)wz);
+    const float rel  = sample_relevo((float)wx, (float)wz);
+
+    ColumnInfo info;
+    info.height          = compute_height_from_samples(cont, eros, rel);
+    info.biome           = &select_biome(cont, eros, temp);
+    info.temperature     = clamp_unit(temp);
+    info.erosion         = clamp_unit(eros);
+    info.continentalness = clamp_unit(cont);
+    return info;
+}
+
 // --- Geracao de chunk ---
 
 void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
@@ -315,6 +359,9 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
     //   3. Bloco de superficie do bioma
     //   4. Agua em todo ar abaixo do nivel do mar (Y <= sea_level)
     // (Cavernas ficam para depois.)
+    // Cache local das 32x32 colunas do chunk para evitar recomputar ruido nas features.
+    ColumnInfo local_cols[world_const::CHUNK_SIZE * world_const::CHUNK_SIZE];
+
     for (int lz = 0; lz < world_const::CHUNK_SIZE; ++lz) {
         for (int lx = 0; lx < world_const::CHUNK_SIZE; ++lx) {
             const float wx = (float)(base_x + lx);
@@ -331,6 +378,13 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
             const BlockID sub  = biome.subsurface_block;
             const int sub_depth = biome.subsurface_depth;
 
+            ColumnInfo& ci = local_cols[lz * world_const::CHUNK_SIZE + lx];
+            ci.height          = h;
+            ci.biome           = &biome;
+            ci.temperature     = clamp_unit(temp);
+            ci.erosion         = clamp_unit(eros);
+            ci.continentalness = clamp_unit(cont);
+
             for (int ly = 0; ly < world_const::CHUNK_SIZE; ++ly) {
                 const int wy = base_y + ly;
                 if (wy > h) {
@@ -345,6 +399,90 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                     chunk.set(lx, ly, lz, sub);
                 } else {
                     chunk.set(lx, ly, lz, block_id_or("pedra"));
+                }
+            }
+        }
+    }
+
+    // Passo 6: Features (decoracoes do bioma), por ultimo, sobre o terreno pronto.
+    if (cfg_.features_enabled) {
+        const int M = max_feature_reach_xz_;
+        const int chunk_x_end = base_x + world_const::CHUNK_SIZE;
+        const int chunk_y_end = base_y + world_const::CHUNK_SIZE;
+        const int chunk_z_end = base_z + world_const::CHUNK_SIZE;
+
+        for (int wz = base_z - M; wz < chunk_z_end + M; ++wz) {
+            const bool in_z = (wz >= base_z && wz < chunk_z_end);
+            for (int wx = base_x - M; wx < chunk_x_end + M; ++wx) {
+                const bool in_x = (wx >= base_x && wx < chunk_x_end);
+                const bool inside_chunk_xz = in_x && in_z;
+
+                const ColumnInfo col = inside_chunk_xz
+                    ? local_cols[(wz - base_z) * world_const::CHUNK_SIZE + (wx - base_x)]
+                    : column_info_at(wx, wz);
+
+                if (!col.biome || col.biome->features.empty()) continue;
+
+                const int y0 = col.height + 1;
+                if (y0 >= world_const::WORLD_HEIGHT) continue;
+
+                for (const Feature& f : col.biome->features) {
+                    // Descarta features que nao alcancam este chunk em XZ ou Y.
+                    if (wx + f.reach_xz < base_x || wx - f.reach_xz >= chunk_x_end ||
+                        wz + f.reach_xz < base_z || wz - f.reach_xz >= chunk_z_end) {
+                        continue;
+                    }
+                    if (y0 + f.reach_y_max < base_y || y0 + f.reach_y_min >= chunk_y_end) {
+                        continue;
+                    }
+
+                    // Sorteio deterministico primeiro (barato e descarta a maioria).
+                    if (!feature_should_spawn_at(f, cfg_.seed, wx, wz)) {
+                        continue;
+                    }
+
+                    // Regras de colocacao (consultam apenas o terreno).
+                    if (f.medium == FeatureMedium::Ar) {
+                        if (y0 <= cfg_.sea_level) continue;
+                    } else { // Agua
+                        if (y0 > cfg_.sea_level) continue;
+                        if ((cfg_.sea_level - y0 + 1) < f.min_water_above) continue;
+                    }
+
+                    const BlockID surf = col.biome->surface_block;
+                    bool base_ok = false;
+                    for (BlockID allowed : f.base_blocks) {
+                        if (allowed == surf) { base_ok = true; break; }
+                    }
+                    if (!base_ok) continue;
+
+                    if (f.has_height_range &&
+                        (col.height < f.height_min || col.height > f.height_max)) {
+                        continue;
+                    }
+                    if (f.has_temp_range &&
+                        (col.temperature < f.temp_min || col.temperature > f.temp_max)) {
+                        continue;
+                    }
+                    if (f.has_eros_range &&
+                        (col.erosion < f.eros_min || col.erosion > f.eros_max)) {
+                        continue;
+                    }
+                    if (f.has_cont_range &&
+                        (col.continentalness < f.cont_min || col.continentalness > f.cont_max)) {
+                        continue;
+                    }
+                    if (f.free_sides) {
+                        if (surface_height_at(wx + 1, wz) > y0 ||
+                            surface_height_at(wx - 1, wz) > y0 ||
+                            surface_height_at(wx, wz + 1) > y0 ||
+                            surface_height_at(wx, wz - 1) > y0) {
+                            continue;
+                        }
+                    }
+
+                    apply_feature_to_chunk(f, cfg_.seed, wx, y0, wz,
+                                           base_x, base_y, base_z, chunk);
                 }
             }
         }

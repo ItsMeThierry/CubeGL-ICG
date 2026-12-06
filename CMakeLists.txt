@@ -60,6 +60,7 @@ set(BACKEND_SOURCES
     src/backend/player.cpp
     src/backend/world.cpp
     src/backend/generator.cpp
+    src/backend/biome_features.cpp
     src/backend/lighting.cpp
     src/backend/mesher.cpp
     src/backend/raycast.cpp
@@ -135,5 +136,12 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/biomas)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/biomas
             $<TARGET_FILE_DIR:projeto_icg>/biomas
+    )
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/features)
+    add_custom_command(TARGET projeto_icg POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_CURRENT_SOURCE_DIR}/features
+            $<TARGET_FILE_DIR:projeto_icg>/features
     )
 endif()
