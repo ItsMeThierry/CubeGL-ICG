@@ -67,8 +67,8 @@ void main() {
     if (tex.a < 0.5) discard;
 #endif
 
-    float dist = length(v_world_rel);
-    float fog  = clamp((dist - u_fog_start) / (u_fog_end - u_fog_start),
+    float dist = length(v_world_rel.xz);
+    float fog  = clamp((dist - u_fog_start) / max(u_fog_end - u_fog_start, 0.0001),
                        0.0, 1.0);
 
     int layer_idx = clamp(int(v_layer + 0.5), 0, 255);
