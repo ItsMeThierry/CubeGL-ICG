@@ -19,9 +19,15 @@ Backend::Backend() : world_(cfg_) {}
 Backend::~Backend() { stop(); }
 
 bool Backend::init(const char* config_path) {
-    blocks_init();
     if (!config_load(config_path, cfg_)) {
         std::fprintf(stderr, "[backend] usando config padrao\n");
+    }
+    if (!blocks_init("blocos", cfg_.textures_dir, cfg_.texels_per_block)) {
+        return false;
+    }
+    selected_block_ = block_for_key(1);
+    if (selected_block_ == block_id::AR) {
+        selected_block_ = block_id_or("pedra");
     }
     world_ = World(cfg_);
 
@@ -175,18 +181,25 @@ void Backend::handle_input(const InputState& in, float dt) {
     update_raycast();
 
     if (in.break_pressed && last_hit_.hit) {
-        edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, block_id::AR);
+        BlockID hit_id = world_.get_block(last_hit_.bx, last_hit_.by, last_hit_.bz);
+        edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, block_info(hit_id).aoQuebrar);
         update_raycast();
     }
 
-    if (in.place_pressed && last_hit_.hit && last_hit_.face >= 0 &&
+    if (in.place_pressed && last_hit_.hit &&
         block_is_placeable(selected_block_)) {
-        const int py = last_hit_.prev_y;
-        if (py >= 0 && py < world_const::WORLD_HEIGHT) {
-            BlockID cur = world_.get_block(last_hit_.prev_x, py, last_hit_.prev_z);
-            if (cur == block_id::AR || cur == block_id::AGUA) {
-                edit_block(last_hit_.prev_x, py, last_hit_.prev_z, selected_block_);
-                update_raycast();
+        BlockID hit_id = world_.get_block(last_hit_.bx, last_hit_.by, last_hit_.bz);
+        if (block_info(hit_id).substituivel) {
+            edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, selected_block_);
+            update_raycast();
+        } else if (last_hit_.face >= 0) {
+            const int py = last_hit_.prev_y;
+            if (py >= 0 && py < world_const::WORLD_HEIGHT) {
+                BlockID cur = world_.get_block(last_hit_.prev_x, py, last_hit_.prev_z);
+                if (block_info(cur).substituivel) {
+                    edit_block(last_hit_.prev_x, py, last_hit_.prev_z, selected_block_);
+                    update_raycast();
+                }
             }
         }
     }

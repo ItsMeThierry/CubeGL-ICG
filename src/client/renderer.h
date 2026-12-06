@@ -49,12 +49,10 @@ public:
     ChunkRenderer(const ChunkRenderer&) = delete;
     ChunkRenderer& operator=(const ChunkRenderer&) = delete;
 
-    // Compila chunk.vert/chunk.frag e carrega o atlas como
-    // GL_TEXTURE_2D_ARRAY. `atlas_path` e um PNG com os tiles empilhados
-    // verticalmente (16x16 cada) ou uma grade; combinamos no arquivo 8b.
+    // Compila chunk.vert/chunk.frag e monta o atlas unico (GL_TEXTURE_2D_ARRAY)
+    // a partir das texturas registradas pelos JSONs de blocos.
     bool init(const char* chunk_vert_path,
               const char* chunk_frag_path,
-              const char* atlas_path,
               const Config& cfg);
 
     void destroy();

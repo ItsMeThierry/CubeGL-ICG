@@ -232,6 +232,10 @@ bool config_load(const char* path, Config& out) {
     read_lighting(j, out);
     read_shadows(j, out);
 
+    // texturas
+    read_str (j, "texturas", "pasta",              out.textures_dir);
+    read_bool(j, "texturas", "salvar_atlas_debug", out.save_atlas_debug);
+
     // Limites seguros
     if (out.texels_per_block < 1) out.texels_per_block = 16;
     out.lights_per_chunk  = std::clamp(out.lights_per_chunk, 0, 16);

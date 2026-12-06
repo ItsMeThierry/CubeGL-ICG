@@ -133,14 +133,14 @@ int Generator::compute_height(int wx, int wz) const {
 }
 
 BlockID Generator::surface_block(float temperatura) const {
-    if (temperatura < -0.25f) return block_id::NEVE;
-    if (temperatura >  0.25f) return block_id::AREIA;
-    return block_id::GRAMA;
+    if (temperatura < -0.25f) return block_id_or("neve", block_id_or("pedra"));
+    if (temperatura >  0.25f) return block_id_or("areia", block_id_or("pedra"));
+    return block_id_or("grama", block_id_or("pedra"));
 }
 
 BlockID Generator::subsurface_block(float temperatura) const {
-    if (temperatura > 0.25f) return block_id::AREIA; // deserto
-    return block_id::TERRA;
+    if (temperatura > 0.25f) return block_id_or("areia", block_id_or("pedra")); // deserto
+    return block_id_or("terra", block_id_or("pedra"));
 }
 
 int Generator::surface_height_at(int wx, int wz) const {
@@ -167,13 +167,15 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
             const float temp = sample_temperatura((float)wx, (float)wz);
             const BlockID surf = surface_block(temp);
             const BlockID sub  = subsurface_block(temp);
+            const BlockID agua = block_id_or("agua");
+            const BlockID pedra = block_id_or("pedra");
 
             for (int ly = 0; ly < world_const::CHUNK_SIZE; ++ly) {
                 const int wy = base_y + ly;
                 if (wy > h) {
                     // Acima da superficie: agua ou ar.
                     if (wy <= cfg_.sea_level) {
-                        chunk.set(lx, ly, lz, block_id::AGUA);
+                        chunk.set(lx, ly, lz, agua);
                     } else {
                         chunk.set(lx, ly, lz, block_id::AR);
                     }
@@ -184,7 +186,7 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                     chunk.set(lx, ly, lz, sub);
                 } else {
                     // Rocha.
-                    chunk.set(lx, ly, lz, block_id::PEDRA);
+                    chunk.set(lx, ly, lz, pedra);
                 }
             }
         }

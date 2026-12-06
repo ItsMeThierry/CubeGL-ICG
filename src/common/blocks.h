@@ -1,81 +1,106 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
-// Registro de blocos
+// Registro de blocos (Block Factory a partir de JSONs em blocos/).
 // Tabela somente leitura depois da inicializacao; compartilhada pelas threads.
 using BlockID = std::uint8_t;
 
 namespace block_id {
-constexpr BlockID AR            = 0;
-constexpr BlockID PEDRA         = 1;
-constexpr BlockID TERRA         = 2;
-constexpr BlockID GRAMA         = 3;
-constexpr BlockID AREIA         = 4;
-constexpr BlockID NEVE          = 5;
-constexpr BlockID AGUA          = 6;
-constexpr BlockID LANTERNA_VERM = 7;
-constexpr BlockID LANTERNA_AZUL = 8;
-constexpr BlockID LANTERNA_VERD = 9;
-constexpr BlockID VIDRO         = 10;
-constexpr int     COUNT         = 11;
-
-// Teclas 1..9 mapeiam para os 9 blocos colocaveis (sem Ar nem Agua).
-constexpr BlockID PLACEABLE_KEYS[9] = {
-    PEDRA, TERRA, GRAMA, AREIA, NEVE,
-    LANTERNA_VERM, LANTERNA_AZUL, LANTERNA_VERD, VIDRO
-};
+constexpr BlockID AR = 0;
+constexpr int     MAX_BLOCKS = 256;
+constexpr int     MAX_TEXTURES = 256;
 } // namespace block_id
 
-// Camadas do texture array
-namespace tex_layer {
-constexpr int PEDRA         = 0;
-constexpr int TERRA         = 1;
-constexpr int GRAMA_TOPO    = 2;
-constexpr int GRAMA_LADO    = 3;
-constexpr int AREIA         = 4;
-constexpr int NEVE          = 5;
-constexpr int AGUA          = 6;
-constexpr int LANTERNA_VERM = 7;
-constexpr int LANTERNA_AZUL = 8;
-constexpr int LANTERNA_VERD = 9;
-constexpr int VIDRO         = 10;
-} // namespace tex_layer
-
-struct BlockInfo {
-    const char* name = "?";
-    bool  opaque      = true;   // bloqueia luz e esconde faces dos vizinhos
-    bool  transparent = false;  // vai para o mesh transparente
-    // Emissao RGB 0..15. Zero em todos = nao emite.
-    std::uint8_t emit_r = 0;
-    std::uint8_t emit_g = 0;
-    std::uint8_t emit_b = 0;
-    // Cor RGB normalizada [0, 1] da luz pontual (secao 4.2 v0.5).
-    float light_r = 0.0f;
-    float light_g = 0.0f;
-    float light_b = 0.0f;
-    // Camada da textura por face. Ordem: topo, base, leste(+X), oeste(-X),
-    // sul(+Z), norte(-Z).
-    std::uint8_t tex_top    = 0;
-    std::uint8_t tex_bottom = 0;
-    std::uint8_t tex_east   = 0;
-    std::uint8_t tex_west   = 0;
-    std::uint8_t tex_south  = 0;
-    std::uint8_t tex_north  = 0;
-
-    bool emits_light() const { return emit_r || emit_g || emit_b; }
+enum class BlockModel : std::uint8_t {
+    Cubo = 0,
+    Cruz = 1,
+    Nenhum = 2
 };
 
-// Inicializa a tabela. Chame uma vez antes de qualquer acesso.
-void blocks_init();
+enum class BlockTransparency : std::uint8_t {
+    Nenhuma = 0,
+    Recortada = 1,
+    Translucida = 2
+};
+
+struct BlockInfo {
+    BlockID id = 0;
+    bool    registered = false;
+
+    std::string internalName; // nome do arquivo sem .json
+    std::string name;         // nome de exibicao (HUD)
+
+    BlockModel        modelo        = BlockModel::Cubo;
+    bool              opaco         = false;
+    BlockTransparency transparencia = BlockTransparency::Nenhuma;
+    bool              projetaSombra = false;
+    bool              cullaIguais   = false;
+    bool              substituivel  = false;
+    bool              submerso      = false;
+
+    std::string aoQuebrarName = "ar";
+    BlockID     aoQuebrar     = block_id::AR;
+
+    bool colocavel = false;
+    int  tecla     = 0; // 1..9 se colocavel
+
+    bool  hasLight = false;
+    float lightR   = 0.0f;
+    float lightG   = 0.0f;
+    float lightB   = 0.0f;
+
+    float emissao = 0.0f; // 0..1
+
+    // Campos derivados (secao 4.2)
+    bool ocluiVizinhos = false; // opaco && modelo == Cubo
+    bool bloqueiaCeu   = false; // opaco
+
+    // Camadas no GL_TEXTURE_2D_ARRAY
+    std::uint8_t texTop    = 0;
+    std::uint8_t texBottom = 0;
+    std::uint8_t texEast   = 0;
+    std::uint8_t texWest   = 0;
+    std::uint8_t texSouth  = 0;
+    std::uint8_t texNorth  = 0;
+    std::uint8_t texUnique = 0;
+
+    bool emits_light() const { return hasLight; }
+    bool is_cutout() const { return transparencia == BlockTransparency::Recortada; }
+    bool is_translucent() const { return transparencia == BlockTransparency::Translucida; }
+    bool is_transparent_mesh() const { return transparencia != BlockTransparency::Nenhuma; }
+};
+
+struct TextureLayerInfo {
+    std::string relativePath; // relativo a textures_dir
+    std::string fullPath;     // caminho completo no disco
+    float       emissao = 0.0f;
+};
+
+// Carrega todos os .json de `blocks_dir`, valida campos e texturas em
+// `textures_dir` (PNGs de `texels_per_block` x `texels_per_block`), e monta
+// a tabela somente-leitura. Deve ser chamada antes de iniciar as threads.
+bool blocks_init(const std::string& blocks_dir = "blocos",
+                 const std::string& textures_dir = "assets/texturas",
+                 int texels_per_block = 16,
+                 bool require_ice = false);
 
 // Acesso somente leitura.
 const BlockInfo& block_info(BlockID id);
+bool block_exists(BlockID id);
+bool block_find_id(const std::string& internal_name, BlockID& out_id);
+BlockID block_id_or(const std::string& internal_name, BlockID fallback = block_id::AR);
 
-inline bool block_is_opaque(BlockID id)      { return block_info(id).opaque; }
-inline bool block_is_transparent(BlockID id) { return block_info(id).transparent; }
+// Bloco associado a tecla 1..9 (retorna AR se nao houver bloco mapeado).
+BlockID block_for_key(int key);
+
+// Lista ordenada de texturas unicas para montagem do GL_TEXTURE_2D_ARRAY.
+const std::vector<TextureLayerInfo>& block_texture_layers();
+
+inline bool block_is_opaque(BlockID id)      { return block_info(id).opaco; }
+inline bool block_is_transparent(BlockID id) { return block_info(id).is_transparent_mesh(); }
 inline bool block_is_air(BlockID id)         { return id == block_id::AR; }
 inline bool block_emits_light(BlockID id)    { return block_info(id).emits_light(); }
-inline bool block_is_placeable(BlockID id) {
-    return id != block_id::AR && id != block_id::AGUA && id < block_id::COUNT;
-}
+inline bool block_is_placeable(BlockID id)   { return block_info(id).colocavel; }

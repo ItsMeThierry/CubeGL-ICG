@@ -117,15 +117,22 @@ target_link_libraries(projeto_icg PRIVATE OpenGL::GL)
 find_package(Threads REQUIRED)
 target_link_libraries(projeto_icg PRIVATE Threads::Threads)
 
-# Copiar config e biomas para o diretório do executável
+# Copiar config, blocos, texturas, biomas e assets para o diretório do executável
 add_custom_command(TARGET projeto_icg POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_CURRENT_SOURCE_DIR}/config.json
         $<TARGET_FILE_DIR:projeto_icg>/config.json
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/biomas
-        $<TARGET_FILE_DIR:projeto_icg>/biomas
+        ${CMAKE_CURRENT_SOURCE_DIR}/blocos
+        $<TARGET_FILE_DIR:projeto_icg>/blocos
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/assets
         $<TARGET_FILE_DIR:projeto_icg>/assets
 )
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/biomas)
+    add_custom_command(TARGET projeto_icg POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_CURRENT_SOURCE_DIR}/biomas
+            $<TARGET_FILE_DIR:projeto_icg>/biomas
+    )
+endif()

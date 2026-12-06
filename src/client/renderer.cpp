@@ -1,5 +1,6 @@
 // src/client/renderer.cpp
 #include "renderer.h"
+#include "blocks.h"
 #include "frustum.h"
 #include "shadow.h"
 #include "shaders.h"
@@ -23,7 +24,6 @@ ChunkRenderer::~ChunkRenderer() { destroy(); }
 
 bool ChunkRenderer::init(const char* chunk_vert_path,
                          const char* chunk_frag_path,
-                         const char* atlas_path,
                          const Config& cfg) {
     max_lights_per_chunk_ = std::clamp(cfg.lights_per_chunk, 0, 16);
     lantern_radius_       = cfg.lantern_radius;
@@ -32,10 +32,9 @@ bool ChunkRenderer::init(const char* chunk_vert_path,
     prog_ = shader_load(chunk_vert_path, chunk_frag_path);
     if (!prog_) return false;
 
-    tex_array_ = texture_array_load_atlas(atlas_path, 16);
+    tex_array_ = texture_array_build_from_registry(cfg.texels_per_block, cfg.save_atlas_debug);
     if (!tex_array_) {
-        std::fprintf(stderr, "[chunk_renderer] falha ao carregar atlas '%s'\n",
-                     atlas_path);
+        std::fprintf(stderr, "[chunk_renderer] falha ao montar atlas de texturas\n");
         shader_destroy(prog_);
         prog_ = 0;
         return false;
@@ -72,17 +71,17 @@ bool ChunkRenderer::init(const char* chunk_vert_path,
     uni_.lantern_radius     = glGetUniformLocation(prog_, "u_lantern_radius");
     uni_.lantern_intensity  = glGetUniformLocation(prog_, "u_lantern_intensity");
 
-    // Liga a textura no slot 0 e tabela de emissao das camadas (7, 8, 9 = lanternas).
-    const float emissive_table[11] = {
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-        1.0f, 1.0f, 1.0f,
-        0.0f
-    };
+    // Liga a textura no slot 0 e tabela de emissao das camadas (ate 256 entradas).
+    float emissive_table[block_id::MAX_TEXTURES] = {};
+    const auto& tex_layers = block_texture_layers();
+    for (size_t i = 0; i < tex_layers.size() && i < (size_t)block_id::MAX_TEXTURES; ++i) {
+        emissive_table[i] = tex_layers[i].emissao;
+    }
     glUseProgram(prog_);
     glUniform1i(uni_.tex_array, 0);
     glUniform1i(uni_.shadow, 1);
     glUniform1i(uni_.heightmap, 2);
-    glUniform1fv(uni_.emissive, 11, emissive_table);
+    glUniform1fv(uni_.emissive, block_id::MAX_TEXTURES, emissive_table);
     glUseProgram(0);
 
     return true;

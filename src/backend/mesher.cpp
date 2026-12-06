@@ -193,6 +193,8 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
         world.get_chunk({cp.x, cp.y, (std::int16_t)(cp.z - 1)}),
     };
 
+    const BlockID agua_id = block_id_or("agua");
+
     for (int ly = 0; ly < S; ++ly) {
         for (int lz = 0; lz < S; ++lz) {
             for (int lx = 0; lx < S; ++lx) {
@@ -200,7 +202,8 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
                 if (id == block_id::AR) continue;
 
                 const BlockInfo& info = block_info(id);
-                const bool is_transparent = info.transparent;
+                if (info.modelo == BlockModel::Nenhum) continue;
+                const bool is_transparent = info.is_transparent_mesh();
 
                 if (info.emits_light()) {
                     int wx = 0, wy = 0, wz = 0;
@@ -209,9 +212,9 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
                         (float)wx + 0.5f,
                         (float)wy + 0.5f,
                         (float)wz + 0.5f,
-                        info.light_r,
-                        info.light_g,
-                        info.light_b
+                        info.lightR,
+                        info.lightG,
+                        info.lightB
                     });
                 }
 
@@ -219,28 +222,24 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
                     const BlockID nb = neighbor_block(*chunk, neighbors, lx, ly, lz, face);
                     const BlockInfo& ninfo = block_info(nb);
 
-                    bool emit;
-                    if (!is_transparent) {
-                        emit = ninfo.transparent;
-                    } else {
-                        if (nb == block_id::AR) {
-                            emit = true;
-                        } else if (ninfo.transparent) {
-                            emit = (nb != id);
-                        } else {
-                            emit = false;
-                        }
+                    bool occluded = false;
+                    if (ninfo.ocluiVizinhos) {
+                        occluded = true;
+                    } else if (info.cullaIguais && nb == id) {
+                        occluded = true;
+                    } else if (id == agua_id && ninfo.submerso) {
+                        occluded = true;
                     }
-                    if (!emit) continue;
+                    if (occluded) continue;
 
                     int layer = 0;
                     switch (face) {
-                        case face_index::TOPO:  layer = info.tex_top;    break;
-                        case face_index::BASE:  layer = info.tex_bottom; break;
-                        case face_index::LESTE: layer = info.tex_east;   break;
-                        case face_index::OESTE: layer = info.tex_west;   break;
-                        case face_index::SUL:   layer = info.tex_south;  break;
-                        case face_index::NORTE: layer = info.tex_north;  break;
+                        case face_index::TOPO:  layer = info.texTop;    break;
+                        case face_index::BASE:  layer = info.texBottom; break;
+                        case face_index::LESTE: layer = info.texEast;   break;
+                        case face_index::OESTE: layer = info.texWest;   break;
+                        case face_index::SUL:   layer = info.texSouth;  break;
+                        case face_index::NORTE: layer = info.texNorth;  break;
                     }
 
                     emit_face(*chunk, lx, ly, lz, face, layer,

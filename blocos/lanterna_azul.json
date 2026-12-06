@@ -1,0 +1,11 @@
+{
+  "id": 8,
+  "nome": "Lanterna Azul",
+  "modelo": "cubo",
+  "opaco": true,
+  "emissao": 1.0,
+  "luz": { "cor": [0.20, 0.40, 1.0] },
+  "colocavel": true,
+  "tecla": 7,
+  "texturas": { "todas": "lanterna_azul.png" }
+}

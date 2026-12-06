@@ -29,7 +29,7 @@ uniform vec3  u_fog_color;
 
 // Ordem de face_index: 0=topo, 1=base, 2=leste, 3=oeste, 4=sul, 5=norte
 uniform float u_face_shading[6];
-uniform float u_emissive[11];
+uniform float u_emissive[256];
 
 uniform int   u_pixel_lock;
 uniform float u_texels_per_block;
