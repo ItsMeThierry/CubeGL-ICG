@@ -80,6 +80,7 @@ set(CLIENT_SOURCES
     src/client/hud.cpp
     src/client/outline.cpp
     src/client/skybox.cpp
+    src/client/particles.cpp
 )
 
 # Filtrar apenas arquivos existentes (evita erro de configure)

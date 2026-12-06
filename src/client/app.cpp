@@ -92,6 +92,12 @@ bool ClientApp::init(const char* config_path) {
         shutdown();
         return false;
     }
+    
+    if (!particles_.init()) {
+        std::fprintf(stderr, "[app] falha ao iniciar ParticleSystem\n");
+        shutdown();
+        return false;
+    }
 
     window_set_capture(win_, true);
     backend_.start();
@@ -224,7 +230,12 @@ void ClientApp::run() {
             while (backend_.heightmap_queue().try_pop(hm)) {
                 heightmap_.update(hm);
             }
+            BlockBrokenEvent ev;
+            while (backend_.block_broken_queue().try_pop(ev)) {
+                particles_.spawn_block_break(ev.x, ev.y, ev.z, ev.block);
+            }
         }
+        particles_.update(dt);
 
         // Direcao do sol quantizada e cores provisorias de dia/noite (Catmull-Rom entra na semana 3).
         int sun_step = 0;
@@ -297,6 +308,8 @@ void ClientApp::run() {
         lp.shadow_bias        = shadow_map_.texel_world();
 
         chunk_renderer_.draw(view, proj, cam_.position, lp);
+        
+        particles_.draw(view, proj, cam_.position, chunk_renderer_.atlas_tex(), lp);
 
         if (snap.has_target) {
             outline_.draw(glm::mat4(glm::mat3(view)), proj, cam_.position,
@@ -365,6 +378,7 @@ void ClientApp::shutdown() {
     outline_.destroy();
     chunk_renderer_.destroy();
     sky_.destroy();
+    particles_.destroy();
     if (win_) {
         window_destroy(win_);
         win_ = nullptr;

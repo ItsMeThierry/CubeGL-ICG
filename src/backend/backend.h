@@ -40,6 +40,7 @@ public:
     Queue<ChunkMeshUpdate>& mesh_queue()      { return mesh_queue_; }
     Queue<ChunkUnload>&     unload_queue()    { return unload_queue_; }
     Queue<HeightmapUpdate>& heightmap_queue() { return heightmap_queue_; }
+    Queue<BlockBrokenEvent>& block_broken_queue() { return block_broken_queue_; }
     PlayerSnapshot          latest_snapshot() const;
 
 private:
@@ -76,6 +77,7 @@ private:
     Queue<ChunkMeshUpdate> mesh_queue_;
     Queue<ChunkUnload>     unload_queue_;
     Queue<HeightmapUpdate> heightmap_queue_;
+    Queue<BlockBrokenEvent> block_broken_queue_;
 
     mutable std::mutex snapshot_mutex_;
     PlayerSnapshot     last_snapshot_{};

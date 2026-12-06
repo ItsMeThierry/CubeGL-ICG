@@ -10,6 +10,7 @@
 #include "renderer.h"
 #include "shadow.h"
 #include "skybox.h"
+#include "particles.h"
 
 struct GLFWwindow;
 
@@ -39,6 +40,7 @@ private:
     Heightmap      heightmap_;
     BlockOutline   outline_{};
     Hud            hud_{};
+    ParticleSystem particles_;
 
     // Estado de borda para teclas/botoes.
     bool    f3_prev_        = false;
