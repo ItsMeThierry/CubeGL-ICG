@@ -1,0 +1,11 @@
+{
+  "id": 7,
+  "nome": "Lanterna Vermelha",
+  "modelo": "cubo",
+  "opaco": true,
+  "emissao": 1.0,
+  "luz": { "cor": [1.0, 0.15, 0.10] },
+  "colocavel": true,
+  "tecla": 6,
+  "texturas": { "todas": "lanterna_vermelha.png" }
+}

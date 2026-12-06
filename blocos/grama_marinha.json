@@ -1,0 +1,13 @@
+{
+  "id": 19,
+  "nome": "Grama Marinha",
+  "modelo": "cruz",
+  "transparencia": "recortada",
+  "projeta_sombra": true,
+  "substituivel": true,
+  "submerso": true,
+  "colocavel": true,
+  "tecla": 3,
+  "ao_quebrar": "agua",
+  "texturas": { "todas": "grama_marinha.png" }
+}

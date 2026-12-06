@@ -97,6 +97,10 @@ struct Config {
     float shadow_range_blocks = 64.0f;
     float shadow_hysteresis   = 8.0f;
     int   shadow_sun_steps    = 180;
+
+    // texturas (secao 5.3)
+    std::string textures_dir     = "assets/texturas";
+    bool        save_atlas_debug = false;
 };
 
 // Carrega o config.json do diretorio de trabalho. Se falhar, mantem os

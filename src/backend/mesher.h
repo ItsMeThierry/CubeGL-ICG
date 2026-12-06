@@ -25,6 +25,8 @@
 struct MeshData {
     std::vector<Vertex>        opaque_vertices;
     std::vector<std::uint32_t> opaque_indices;
+    std::vector<Vertex>        cutout_vertices;
+    std::vector<std::uint32_t> cutout_indices;
     std::vector<Vertex>        transparent_vertices;
     std::vector<std::uint32_t> transparent_indices;
     std::vector<PointLight>    lights;
@@ -32,13 +34,15 @@ struct MeshData {
     void clear() {
         opaque_vertices.clear();
         opaque_indices.clear();
+        cutout_vertices.clear();
+        cutout_indices.clear();
         transparent_vertices.clear();
         transparent_indices.clear();
         lights.clear();
     }
 
     bool empty() const {
-        return opaque_indices.empty() && transparent_indices.empty();
+        return opaque_indices.empty() && cutout_indices.empty() && transparent_indices.empty();
     }
 };
 
@@ -68,13 +72,6 @@ public:
                                  std::vector<ChunkPos>& out) const;
 
 private:
-    // Adiciona uma face de um bloco ao mesh correto (opaco ou transparente).
-    // Recebe a posicao local do bloco, a face e a camada de textura.
-    void emit_face(const Chunk& chunk, int lx, int ly, int lz,
-                   int face, int layer,
-                   bool transparent,
-                   MeshData& out) const;
-
     // Consulta o bloco vizinho a uma face, atravessando chunks via cache dos
     // 6 vizinhos. Devolve AR se o chunk vizinho nao estiver carregado.
     BlockID neighbor_block(const Chunk& self,

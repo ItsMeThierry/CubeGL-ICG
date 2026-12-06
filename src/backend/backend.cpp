@@ -19,9 +19,15 @@ Backend::Backend() : world_(cfg_) {}
 Backend::~Backend() { stop(); }
 
 bool Backend::init(const char* config_path) {
-    blocks_init();
     if (!config_load(config_path, cfg_)) {
         std::fprintf(stderr, "[backend] usando config padrao\n");
+    }
+    if (!blocks_init("blocos", cfg_.textures_dir, cfg_.texels_per_block)) {
+        return false;
+    }
+    selected_block_ = block_for_key(1);
+    if (selected_block_ == block_id::AR) {
+        selected_block_ = block_id_or("pedra");
     }
     world_ = World(cfg_);
 
@@ -59,6 +65,7 @@ void Backend::stop() {
     mesh_queue_.shutdown();
     unload_queue_.shutdown();
     heightmap_queue_.shutdown();
+    block_broken_queue_.shutdown();
     if (thread_.joinable()) thread_.join();
 }
 
@@ -175,18 +182,25 @@ void Backend::handle_input(const InputState& in, float dt) {
     update_raycast();
 
     if (in.break_pressed && last_hit_.hit) {
-        edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, block_id::AR);
+        BlockID hit_id = world_.get_block(last_hit_.bx, last_hit_.by, last_hit_.bz);
+        edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, block_info(hit_id).aoQuebrar);
         update_raycast();
     }
 
-    if (in.place_pressed && last_hit_.hit && last_hit_.face >= 0 &&
+    if (in.place_pressed && last_hit_.hit &&
         block_is_placeable(selected_block_)) {
-        const int py = last_hit_.prev_y;
-        if (py >= 0 && py < world_const::WORLD_HEIGHT) {
-            BlockID cur = world_.get_block(last_hit_.prev_x, py, last_hit_.prev_z);
-            if (cur == block_id::AR || cur == block_id::AGUA) {
-                edit_block(last_hit_.prev_x, py, last_hit_.prev_z, selected_block_);
-                update_raycast();
+        BlockID hit_id = world_.get_block(last_hit_.bx, last_hit_.by, last_hit_.bz);
+        if (block_info(hit_id).substituivel) {
+            edit_block(last_hit_.bx, last_hit_.by, last_hit_.bz, selected_block_);
+            update_raycast();
+        } else if (last_hit_.face >= 0) {
+            const int py = last_hit_.prev_y;
+            if (py >= 0 && py < world_const::WORLD_HEIGHT) {
+                BlockID cur = world_.get_block(last_hit_.prev_x, py, last_hit_.prev_z);
+                if (block_info(cur).substituivel) {
+                    edit_block(last_hit_.prev_x, py, last_hit_.prev_z, selected_block_);
+                    update_raycast();
+                }
             }
         }
     }
@@ -213,7 +227,12 @@ void Backend::enqueue_priority_mesh(const ChunkPos& cp) {
 }
 
 void Backend::edit_block(int wx, int wy, int wz, BlockID new_id) {
+    const BlockID old_id = world_.get_block(wx, wy, wz);
     world_.set_block(wx, wy, wz, new_id);
+    
+    if (new_id == block_id::AR && old_id != block_id::AR) {
+        block_broken_queue_.push(BlockBrokenEvent{wx, wy, wz, old_id});
+    }
 
     const ChunkPos edited_cp = world_to_chunk(wx, wy, wz);
     publish_column_heightmap(edited_cp.x, edited_cp.z);
@@ -356,6 +375,8 @@ void Backend::process_meshing(int budget) {
         up.pos = cp;
         up.opaque_vertices      = std::move(md.opaque_vertices);
         up.opaque_indices       = std::move(md.opaque_indices);
+        up.cutout_vertices      = std::move(md.cutout_vertices);
+        up.cutout_indices       = std::move(md.cutout_indices);
         up.transparent_vertices = std::move(md.transparent_vertices);
         up.transparent_indices  = std::move(md.transparent_indices);
         up.lights               = std::move(md.lights);

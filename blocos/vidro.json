@@ -1,0 +1,10 @@
+{
+  "id": 10,
+  "nome": "Vidro",
+  "modelo": "cubo",
+  "transparencia": "translucida",
+  "culla_iguais": true,
+  "colocavel": true,
+  "tecla": 9,
+  "texturas": { "todas": "vidro.png" }
+}

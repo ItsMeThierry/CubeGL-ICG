@@ -14,8 +14,8 @@
 //   face_uv:  byte empacotado:
 //               bits 0-1: u (0..1)
 //               bits 2-3: v (0..1)
-//               bits 4-6: face (0..5)
-//               bit  7:   livre
+//               bits 4-6: face (0..5 = cubo, 6 = cruz)
+//               bit  7:   semSombra (1 = nao projeta sombra)
 //   layer:    camada do GL_TEXTURE_2D_ARRAY.
 //   pad:      alinhamento a 4 bytes (futuro AO por vertice).
 //   light:    RGB + ceu, empacotado como o array de luz do chunk.
@@ -42,14 +42,19 @@ constexpr int LESTE  = 2;
 constexpr int OESTE  = 3;
 constexpr int SUL    = 4;
 constexpr int NORTE  = 5;
+constexpr int CRUZ   = 6;
 } // namespace face_index
 
-inline std::uint8_t pack_face_uv(int face, int u, int v) {
-    return (std::uint8_t)(((face & 0x7) << 4) | ((v & 0x3) << 2) | (u & 0x3));
+inline std::uint8_t pack_face_uv(int face, int u, int v, bool no_shadow = false) {
+    return (std::uint8_t)(((no_shadow ? 1 : 0) << 7) |
+                          ((face & 0x7) << 4) |
+                          ((v & 0x3) << 2) |
+                          (u & 0x3));
 }
-inline int unpack_face(std::uint8_t fu) { return (fu >> 4) & 0x7; }
-inline int unpack_u(std::uint8_t fu)    { return fu & 0x3; }
-inline int unpack_v(std::uint8_t fu)    { return (fu >> 2) & 0x3; }
+inline int unpack_face(std::uint8_t fu)     { return (fu >> 4) & 0x7; }
+inline int unpack_u(std::uint8_t fu)        { return fu & 0x3; }
+inline int unpack_v(std::uint8_t fu)        { return (fu >> 2) & 0x3; }
+inline bool unpack_no_shadow(std::uint8_t fu) { return ((fu >> 7) & 0x1) != 0; }
 
 inline std::uint16_t pack_light(int r, int g, int b, int sky) {
     return (std::uint16_t)((r & 0xF) | ((g & 0xF) << 4) |
@@ -107,6 +112,8 @@ struct ChunkMeshUpdate {
     ChunkPos pos{};
     std::vector<Vertex>        opaque_vertices;
     std::vector<std::uint32_t> opaque_indices;
+    std::vector<Vertex>        cutout_vertices;
+    std::vector<std::uint32_t> cutout_indices;
     std::vector<Vertex>        transparent_vertices;
     std::vector<std::uint32_t> transparent_indices;
     std::vector<PointLight>    lights;
@@ -123,4 +130,11 @@ struct HeightmapUpdate {
     std::int16_t cz = 0;
     std::array<std::uint16_t,
                world_const::CHUNK_SIZE * world_const::CHUNK_SIZE> heights{};
+};
+
+struct BlockBrokenEvent {
+    int     x     = 0;
+    int     y     = 0;
+    int     z     = 0;
+    BlockID block = block_id::AR;
 };

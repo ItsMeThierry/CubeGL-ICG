@@ -335,7 +335,7 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                 const int wy = base_y + ly;
                 if (wy > h) {
                     if (wy <= cfg_.sea_level) {
-                        chunk.set(lx, ly, lz, block_id::AGUA);
+                        chunk.set(lx, ly, lz, agua);
                     } else {
                         chunk.set(lx, ly, lz, block_id::AR);
                     }

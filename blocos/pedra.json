@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "nome": "Pedra",
+  "modelo": "cubo",
+  "opaco": true,
+  "colocavel": true,
+  "tecla": 1,
+  "texturas": { "todas": "pedra.png" }
+}
