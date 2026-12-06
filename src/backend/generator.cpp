@@ -109,7 +109,7 @@ bool parse_biome_file(const std::filesystem::path& path, Biome& out) {
             return;
         }
         int id = j[key].get<int>();
-        if (id < 0 || id >= block_id::COUNT) {
+        if (id < 0 || id >= block_id::MAX_BLOCKS) {
             std::fprintf(stderr, "[biomas] '%s.%s' ID de bloco invalido (%d)\n",
                          out.name.c_str(), key, id);
             return;
@@ -335,7 +335,7 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                 const int wy = base_y + ly;
                 if (wy > h) {
                     if (wy <= cfg_.sea_level) {
-                        chunk.set(lx, ly, lz, agua);
+                        chunk.set(lx, ly, lz, block_id_or("agua"));
                     } else {
                         chunk.set(lx, ly, lz, block_id::AR);
                     }
@@ -344,7 +344,7 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                 } else if (wy >= h - sub_depth) {
                     chunk.set(lx, ly, lz, sub);
                 } else {
-                    chunk.set(lx, ly, lz, block_id::PEDRA);
+                    chunk.set(lx, ly, lz, block_id_or("pedra"));
                 }
             }
         }

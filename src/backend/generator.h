@@ -27,8 +27,8 @@ struct Biome {
     BiomeRange  temperature      = {};
     BiomeRange  erosion          = {};
     BiomeRange  continentalness  = {};
-    BlockID     surface_block    = block_id::GRAMA;
-    BlockID     subsurface_block = block_id::TERRA;
+    BlockID     surface_block    = block_id_or("grama");
+    BlockID     subsurface_block = block_id_or("terra");
     int         subsurface_depth = 4;
 };
 
