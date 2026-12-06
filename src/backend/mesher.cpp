@@ -202,6 +202,19 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
                 const BlockInfo& info = block_info(id);
                 const bool is_transparent = info.transparent;
 
+                if (info.emits_light()) {
+                    int wx = 0, wy = 0, wz = 0;
+                    chunk_local_to_world(cp, lx, ly, lz, wx, wy, wz);
+                    out.lights.push_back(PointLight{
+                        (float)wx + 0.5f,
+                        (float)wy + 0.5f,
+                        (float)wz + 0.5f,
+                        info.light_r,
+                        info.light_g,
+                        info.light_b
+                    });
+                }
+
                 for (int face = 0; face < 6; ++face) {
                     const BlockID nb = neighbor_block(*chunk, neighbors, lx, ly, lz, face);
                     const BlockInfo& ninfo = block_info(nb);

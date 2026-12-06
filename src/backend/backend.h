@@ -7,6 +7,7 @@
 #include "queue.h"
 #include "generator.h"
 #include "mesher.h"
+#include "raycast.h"
 
 #include <atomic>
 #include <deque>
@@ -35,15 +36,20 @@ public:
     void stop();
 
     // --- Comunicacao com o client ---
-    Queue<InputState>&      input_queue()    { return input_queue_; }
-    Queue<ChunkMeshUpdate>& mesh_queue()     { return mesh_queue_; }
-    Queue<ChunkUnload>&     unload_queue()   { return unload_queue_; }
+    Queue<InputState>&      input_queue()     { return input_queue_; }
+    Queue<ChunkMeshUpdate>& mesh_queue()      { return mesh_queue_; }
+    Queue<ChunkUnload>&     unload_queue()    { return unload_queue_; }
+    Queue<HeightmapUpdate>& heightmap_queue() { return heightmap_queue_; }
     PlayerSnapshot          latest_snapshot() const;
 
 private:
     void run();
     void tick(float dt);
     void handle_input(const InputState& in, float dt);
+    void update_raycast();
+    void edit_block(int wx, int wy, int wz, BlockID new_id);
+    void enqueue_priority_mesh(const ChunkPos& cp);
+    void publish_column_heightmap(std::int16_t cx, std::int16_t cz);
     void publish_snapshot();
 
     // Geracao e meshing.
@@ -69,6 +75,7 @@ private:
     Queue<InputState>      input_queue_;
     Queue<ChunkMeshUpdate> mesh_queue_;
     Queue<ChunkUnload>     unload_queue_;
+    Queue<HeightmapUpdate> heightmap_queue_;
 
     mutable std::mutex snapshot_mutex_;
     PlayerSnapshot     last_snapshot_{};
@@ -77,6 +84,9 @@ private:
     float day_duration_ = 240.0f;
     float time_scale_   = 1.0f;
     bool  time_paused_  = false;
+
+    BlockID    selected_block_ = block_id::PEDRA;
+    RaycastHit last_hit_{};
 
     std::thread       thread_;
     std::atomic<bool> running_{false};

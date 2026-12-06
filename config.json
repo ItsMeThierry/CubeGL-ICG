@@ -33,17 +33,32 @@
   },
   "ciclo_dia": {
     "duracao_segundos": 240,
-    "hora_inicial": 0.35
+    "hora_inicial": 0.35,
+    "inclinacao_orbita_graus": 25
   },
   "fog": {
     "inicio_relativo": 0.6
   },
-  "sombreamento_faces": {
-    "topo": 1.0,
-    "sul": 0.9,
-    "leste": 0.8,
-    "norte": 0.7,
-    "oeste": 0.6,
-    "base": 0.5
+  "iluminacao": {
+    "pixel_lock": true,
+    "texels_por_bloco": 16,
+    "ambiente_minimo": 0.04,
+    "luzes_por_chunk": 8,
+    "lanternas": { "raio": 12, "intensidade": 1.5 },
+    "peso_ambiente_face": {
+      "topo": 1.0,
+      "sul": 0.9,
+      "leste": 0.8,
+      "norte": 0.7,
+      "oeste": 0.6,
+      "base": 0.5
+    }
+  },
+  "sombras": {
+    "ativas": true,
+    "resolucao": 2048,
+    "alcance_blocos": 64,
+    "histerese_blocos": 8,
+    "passos_direcao_por_dia": 180
   }
 }

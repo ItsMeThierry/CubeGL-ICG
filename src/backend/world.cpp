@@ -134,3 +134,35 @@ void World::update_loaded_region(float px, float py, float pz,
         out_unloaded.push_back(cp);
     }
 }
+
+void World::compute_column_heightmap(
+    std::int16_t cx, std::int16_t cz,
+    std::array<std::uint16_t,
+               world_const::CHUNK_SIZE * world_const::CHUNK_SIZE>& out) const {
+    const int S = world_const::CHUNK_SIZE;
+
+    // Coleta os chunks gerados desta coluna de cima para baixo.
+    const Chunk* col[world_const::CHUNKS_Y]{};
+    for (int cy = 0; cy < world_const::CHUNKS_Y; ++cy) {
+        const Chunk* c = get_chunk(ChunkPos{ cx, (std::int16_t)cy, cz });
+        col[cy] = (c && c->generated) ? c : nullptr;
+    }
+
+    for (int lz = 0; lz < S; ++lz) {
+        for (int lx = 0; lx < S; ++lx) {
+            std::uint16_t top = 0;
+            for (int cy = world_const::CHUNKS_Y - 1; cy >= 0 && top == 0; --cy) {
+                const Chunk* c = col[cy];
+                if (!c) continue;
+                for (int ly = S - 1; ly >= 0; --ly) {
+                    const BlockID id = (BlockID)c->get(lx, ly, lz);
+                    if (block_is_opaque(id)) {
+                        top = (std::uint16_t)(cy * S + ly + 1);
+                        break;
+                    }
+                }
+            }
+            out[lx + lz * S] = top;
+        }
+    }
+}
