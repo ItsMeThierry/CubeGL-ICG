@@ -1,0 +1,8 @@
+{
+  "nome": "grama_alta",
+  "tipo": "planta",
+  "ordem": 20,
+  "distribuicao": { "modo": "coluna", "probabilidade": 0.02 },
+  "colocacao": { "bloco_base": ["grama_nevada"], "meio": "ar" },
+  "geracao": { "bloco": "grama_alta" }
+}

@@ -1,0 +1,7 @@
+{
+  "id": 12,
+  "nome": "Carvalho",
+  "modelo": "cubo",
+  "opaco": true,
+  "texturas": { "todas": "carvalho.png" }
+}

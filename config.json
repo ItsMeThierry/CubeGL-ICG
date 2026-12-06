@@ -15,7 +15,7 @@
   "mundo": {
     "seed": 12345678,
     "nome": "mundo1",
-    "raio_chunks": 5,
+    "raio_chunks": 4,
     "nivel_do_mar": 96,
     "margem_superficie_cavernas": 6,
     "features_ativas": true
@@ -43,7 +43,7 @@
   "iluminacao": {
     "pixel_lock": true,
     "texels_por_bloco": 16,
-    "ambiente_minimo": 0.04,
+    "ambiente_minimo": 0.5,
     "luzes_por_chunk": 8,
     "lanternas": { "raio": 12, "intensidade": 1.5 },
     "peso_ambiente_face": {

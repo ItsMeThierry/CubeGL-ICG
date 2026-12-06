@@ -1,0 +1,9 @@
+{
+  "id": 18,
+  "nome": "Arbusto Morto",
+  "modelo": "cruz",
+  "transparencia": "recortada",
+  "projeta_sombra": true,
+  "substituivel": true,
+  "texturas": { "todas": "arbusto_morto.png" }
+}

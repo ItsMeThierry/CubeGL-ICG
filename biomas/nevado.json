@@ -3,7 +3,7 @@
   "prioridade": 10,
   "temperatura":      { "min": -1.0, "max": -0.33 },
   "continentalidade": { "min": -0.15, "max": 1.0 },
-  "bloco_superficie": "neve",
+  "bloco_superficie": "grama_nevada",
   "bloco_subsolo": "terra",
   "profundidade_subsolo": 4,
   "pasta_features": "features/nevado"

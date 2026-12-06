@@ -1,0 +1,8 @@
+{
+  "id": 14,
+  "nome": "Folha de Carvalho",
+  "modelo": "cubo",
+  "transparencia": "recortada",
+  "projeta_sombra": true,
+  "texturas": { "todas": "folha_carvalho.png" }
+}

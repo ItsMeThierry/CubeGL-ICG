@@ -1,0 +1,7 @@
+{
+  "id": 16,
+  "nome": "Cacto",
+  "modelo": "cubo",
+  "opaco": true,
+  "texturas": { "todas": "cacto.png" }
+}
