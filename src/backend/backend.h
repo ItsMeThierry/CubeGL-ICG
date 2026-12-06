@@ -87,7 +87,7 @@ private:
     float time_scale_   = 1.0f;
     bool  time_paused_  = false;
 
-    BlockID    selected_block_ = block_id::PEDRA;
+    BlockID    selected_block_ = block_id::AR;
     RaycastHit last_hit_{};
 
     std::thread       thread_;

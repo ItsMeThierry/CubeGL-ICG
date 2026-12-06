@@ -1,0 +1,7 @@
+{
+  "id": 3,
+  "nome": "Grama",
+  "modelo": "cubo",
+  "opaco": true,
+  "texturas": { "topo": "grama_topo.png", "lado": "grama_lado.png", "base": "terra.png" }
+}

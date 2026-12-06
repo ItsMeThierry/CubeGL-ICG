@@ -60,5 +60,9 @@
     "alcance_blocos": 64,
     "histerese_blocos": 8,
     "passos_direcao_por_dia": 180
+  },
+  "texturas": {
+    "pasta": "assets/texturas",
+    "salvar_atlas_debug": false
   }
 }

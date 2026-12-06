@@ -65,7 +65,6 @@ bool ClientApp::init(const char* config_path) {
 
     if (!chunk_renderer_.init("assets/shaders/chunk.vert",
                               "assets/shaders/chunk.frag",
-                              "assets/texturas/atlas.png",
                               cfg_)) {
         std::fprintf(stderr, "[app] falha ao iniciar ChunkRenderer\n");
         shutdown();
@@ -162,15 +161,12 @@ InputState ClientApp::poll_input() {
     prev_break_ = b_break;
     prev_place_ = b_place;
 
-    if (glfwGetKey(win_, GLFW_KEY_1) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[0];
-    if (glfwGetKey(win_, GLFW_KEY_2) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[1];
-    if (glfwGetKey(win_, GLFW_KEY_3) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[2];
-    if (glfwGetKey(win_, GLFW_KEY_4) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[3];
-    if (glfwGetKey(win_, GLFW_KEY_5) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[4];
-    if (glfwGetKey(win_, GLFW_KEY_6) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[5];
-    if (glfwGetKey(win_, GLFW_KEY_7) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[6];
-    if (glfwGetKey(win_, GLFW_KEY_8) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[7];
-    if (glfwGetKey(win_, GLFW_KEY_9) == GLFW_PRESS) selected_block_ = block_id::PLACEABLE_KEYS[8];
+    for (int k = 1; k <= 9; ++k) {
+        if (glfwGetKey(win_, GLFW_KEY_0 + k) == GLFW_PRESS) {
+            BlockID b = block_for_key(k);
+            if (b != block_id::AR) selected_block_ = b;
+        }
+    }
     in.selected_block = selected_block_;
 
     bool tp = glfwGetKey(win_, GLFW_KEY_LEFT_BRACKET)  == GLFW_PRESS;
@@ -320,7 +316,7 @@ void ClientApp::run() {
 
         if (hud_.visible) {
             char text[512];
-            const char* sel_name = block_info(snap.selected_block).name;
+            const char* sel_name = block_info(snap.selected_block).name.c_str();
             if (snap.has_target) {
                 std::snprintf(text, sizeof(text),
                     "FPS: %d\nPos: %.1f %.1f %.1f\nYaw: %.1f  Pitch: %.1f\n"

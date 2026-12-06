@@ -1,0 +1,9 @@
+{
+  "id": 5,
+  "nome": "Neve",
+  "modelo": "cubo",
+  "opaco": true,
+  "colocavel": true,
+  "tecla": 5,
+  "texturas": { "todas": "neve.png" }
+}

@@ -1,0 +1,9 @@
+{
+  "id": 6,
+  "nome": "Água",
+  "modelo": "cubo",
+  "transparencia": "translucida",
+  "culla_iguais": true,
+  "substituivel": true,
+  "texturas": { "todas": "agua.png" }
+}

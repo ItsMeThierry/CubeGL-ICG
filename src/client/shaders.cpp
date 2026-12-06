@@ -37,10 +37,20 @@ static GLuint compile_stage(GLenum type, const std::string& src, const char* pat
     return sh;
 }
 
-GLuint shader_load(const char* vertex_path, const char* fragment_path) {
+static std::string inject_defines(const std::string& src, const char* defines) {
+    if (!defines || !*defines) return src;
+    const size_t nl = src.find('\n');
+    if (nl == std::string::npos) return std::string(defines) + "\n" + src;
+    return src.substr(0, nl + 1) + defines + "\n" + src.substr(nl + 1);
+}
+
+GLuint shader_load(const char* vertex_path, const char* fragment_path,
+                   const char* frag_defines) {
     std::string vsrc = read_file(vertex_path);
     std::string fsrc = read_file(fragment_path);
     if (vsrc.empty() || fsrc.empty()) return 0;
+
+    fsrc = inject_defines(fsrc, frag_defines);
 
     GLuint vs = compile_stage(GL_VERTEX_SHADER, vsrc, vertex_path);
     if (!vs) return 0;

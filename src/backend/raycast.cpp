@@ -22,10 +22,12 @@ RaycastHit raycast_dda(const World& world,
     int vy = (int)std::floor(oy);
     int vz = (int)std::floor(oz);
 
-    // Origem ja dentro de um bloco solido (noclip permite entrar em blocos).
+    const BlockID agua_id = block_id_or("agua");
+
+    // Origem ja dentro de um bloco selecionavel (noclip permite entrar em blocos).
     {
         BlockID start_id = world.get_block(vx, vy, vz);
-        if (start_id != block_id::AR && start_id != block_id::AGUA) {
+        if (start_id != block_id::AR && start_id != agua_id) {
             res.hit = true;
             res.bx = vx;
             res.by = vy;
@@ -87,7 +89,7 @@ RaycastHit raycast_dda(const World& world,
         if (t > max_dist) break;
 
         const BlockID id = world.get_block(vx, vy, vz);
-        if (id != block_id::AR && id != block_id::AGUA) {
+        if (id != block_id::AR && id != agua_id) {
             res.hit = true;
             res.bx = vx;
             res.by = vy;
