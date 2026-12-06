@@ -20,9 +20,9 @@ float rand_range(std::mt19937& rng, float lo, float hi) {
 
 int pick_block_layer(const BlockInfo& info, std::mt19937& rng) {
     const int layers[6] = {
-        info.tex_top, info.tex_bottom,
-        info.tex_east, info.tex_west,
-        info.tex_south, info.tex_north
+        info.texTop, info.texBottom,
+        info.texEast, info.texWest,
+        info.texSouth, info.texNorth
     };
     std::uniform_int_distribution<int> dist(0, 5);
     return layers[dist(rng)];
@@ -112,7 +112,7 @@ void ParticleSystem::destroy() {
 }
 
 void ParticleSystem::spawn_block_break(int bx, int by, int bz, BlockID id) {
-    if (id == block_id::AR || id >= block_id::COUNT) return;
+    if (id == block_id::AR || id >= block_id::MAX_BLOCKS) return;
 
     const BlockInfo& info = block_info(id);
     const float emissive  = info.emits_light() ? 1.0f : 0.0f;
