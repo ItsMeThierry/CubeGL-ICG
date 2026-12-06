@@ -184,6 +184,12 @@ void ClientApp::run() {
     const glm::vec3 zenith(0.239f, 0.482f, 0.851f);
     const glm::vec3 horizon(0.749f, 0.890f, 1.000f);
 
+    // Neblina atmosferica: inicio em (raio - 2 chunks), maximo em (raio - 1 chunk).
+    const float chunk_size      = static_cast<float>(world_const::CHUNK_SIZE);
+    const float render_distance = static_cast<float>(cfg_.chunk_radius) * chunk_size;
+    const float fog_start       = std::max(0.0f, render_distance - 2.0f * chunk_size);
+    const float fog_end         = std::max(fog_start + 1.0f, render_distance - 1.0f * chunk_size);
+
     // Orcamento de uploads por frame (documento: "por exemplo, 4 chunks").
     const int UPLOAD_BUDGET_PER_FRAME = 4;
 
@@ -278,10 +284,6 @@ void ClientApp::run() {
 
         glm::mat4 view_no_translate = glm::mat4(glm::mat3(view));
         sky_.draw(proj * view_no_translate, cur_zenith, cur_horizon);
-
-        // Semana 3 traz ciclo_dia.json com fog completo; aqui mantemos fog suave na borda.
-        const float fog_start = 1e9f;
-        const float fog_end   = 1e9f + 1.0f;
 
         LightingParams lp{};
         lp.sun_dir          = sun_dir;
