@@ -84,6 +84,7 @@ public:
     // transparentes). Usado no HUD para medir o culling.
     int last_frame_drawn() const             { return last_drawn_opaque_; }
     int last_frame_drawn_transparent() const { return last_drawn_transparent_; }
+    GLuint atlas_tex() const                 { return tex_array_; }
 
 private:
     struct GpuMesh {

@@ -59,6 +59,7 @@ void Backend::stop() {
     mesh_queue_.shutdown();
     unload_queue_.shutdown();
     heightmap_queue_.shutdown();
+    block_broken_queue_.shutdown();
     if (thread_.joinable()) thread_.join();
 }
 
@@ -213,7 +214,12 @@ void Backend::enqueue_priority_mesh(const ChunkPos& cp) {
 }
 
 void Backend::edit_block(int wx, int wy, int wz, BlockID new_id) {
+    const BlockID old_id = world_.get_block(wx, wy, wz);
     world_.set_block(wx, wy, wz, new_id);
+    
+    if (new_id == block_id::AR && old_id != block_id::AR) {
+        block_broken_queue_.push(BlockBrokenEvent{wx, wy, wz, old_id});
+    }
 
     const ChunkPos edited_cp = world_to_chunk(wx, wy, wz);
     publish_column_heightmap(edited_cp.x, edited_cp.z);

@@ -121,3 +121,10 @@ struct HeightmapUpdate {
     std::array<std::uint16_t,
                world_const::CHUNK_SIZE * world_const::CHUNK_SIZE> heights{};
 };
+
+struct BlockBrokenEvent {
+    int     x     = 0;
+    int     y     = 0;
+    int     z     = 0;
+    BlockID block = block_id::AR;
+};
