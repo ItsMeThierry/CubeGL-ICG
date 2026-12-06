@@ -63,12 +63,15 @@ vec3 snap_texel_local(vec3 p, vec3 N, float T) {
 
 void main() {
     vec4 tex = texture(u_atlas, vec3(v_uv, v_layer));
+#ifdef ALPHA_TEST
+    if (tex.a < 0.5) discard;
+#endif
 
     float dist = length(v_world_rel);
     float fog  = clamp((dist - u_fog_start) / (u_fog_end - u_fog_start),
                        0.0, 1.0);
 
-    int layer_idx = clamp(int(v_layer + 0.5), 0, 10);
+    int layer_idx = clamp(int(v_layer + 0.5), 0, 255);
     if (u_emissive[layer_idx] >= 0.99) {
         // Lanternas sao totalmente claras: ignoram ambiente, sol, sombras e luzes.
         vec3 emissive_color = mix(tex.rgb, u_fog_color, fog);
@@ -76,13 +79,21 @@ void main() {
         return;
     }
 
-    int  face_idx = clamp(v_face, 0, 5);
-    vec3 N        = FACE_NORMALS[face_idx];
-    float T       = max(u_texels_per_block, 1.0);
+    bool  is_cross = (v_face == 6);
+    int   face_idx = is_cross ? 0 : clamp(v_face, 0, 5);
+    vec3  N        = FACE_NORMALS[face_idx];
+    float T        = max(u_texels_per_block, 1.0);
 
-    vec3 local_ps = (u_pixel_lock != 0)
-                    ? snap_texel_local(v_local_pos, N, T)
-                    : (v_local_pos + N * (0.5 / T));
+    vec3 local_ps;
+    if (is_cross) {
+        local_ps = (u_pixel_lock != 0)
+                   ? (floor(v_local_pos * T) + 0.5) / T
+                   : v_local_pos;
+    } else {
+        local_ps = (u_pixel_lock != 0)
+                   ? snap_texel_local(v_local_pos, N, T)
+                   : (v_local_pos + N * (0.5 / T));
+    }
     vec3 ps = u_chunk_origin + local_ps;
 
     // Visibilidade do ceu pela textura toroidal do heightmap (RF-14).

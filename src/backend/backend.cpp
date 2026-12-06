@@ -369,6 +369,8 @@ void Backend::process_meshing(int budget) {
         up.pos = cp;
         up.opaque_vertices      = std::move(md.opaque_vertices);
         up.opaque_indices       = std::move(md.opaque_indices);
+        up.cutout_vertices      = std::move(md.cutout_vertices);
+        up.cutout_indices       = std::move(md.cutout_indices);
         up.transparent_vertices = std::move(md.transparent_vertices);
         up.transparent_indices  = std::move(md.transparent_indices);
         up.lights               = std::move(md.lights);

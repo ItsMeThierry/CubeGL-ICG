@@ -3,7 +3,5 @@
   "nome": "Areia",
   "modelo": "cubo",
   "opaco": true,
-  "colocavel": true,
-  "tecla": 4,
   "texturas": { "todas": "areia.png" }
 }

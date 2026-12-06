@@ -32,69 +32,84 @@ bool ChunkRenderer::init(const char* chunk_vert_path,
     prog_ = shader_load(chunk_vert_path, chunk_frag_path);
     if (!prog_) return false;
 
-    tex_array_ = texture_array_build_from_registry(cfg.texels_per_block, cfg.save_atlas_debug);
-    if (!tex_array_) {
-        std::fprintf(stderr, "[chunk_renderer] falha ao montar atlas de texturas\n");
+    prog_cutout_ = shader_load(chunk_vert_path, chunk_frag_path, "#define ALPHA_TEST");
+    if (!prog_cutout_) {
         shader_destroy(prog_);
         prog_ = 0;
         return false;
     }
 
-    // Cache de uniforms.
-    uni_.model            = glGetUniformLocation(prog_, "u_model");
-    uni_.view             = glGetUniformLocation(prog_, "u_view");
-    uni_.proj             = glGetUniformLocation(prog_, "u_proj");
-    uni_.chunk_origin     = glGetUniformLocation(prog_, "u_chunk_origin");
-    uni_.sun_dir          = glGetUniformLocation(prog_, "u_sun_dir");
-    uni_.sun_color        = glGetUniformLocation(prog_, "u_sun_color");
-    uni_.ambient_color    = glGetUniformLocation(prog_, "u_ambient_color");
-    uni_.ambient_min      = glGetUniformLocation(prog_, "u_ambient_min");
-    uni_.fog_start        = glGetUniformLocation(prog_, "u_fog_start");
-    uni_.fog_end          = glGetUniformLocation(prog_, "u_fog_end");
-    uni_.fog_color        = glGetUniformLocation(prog_, "u_fog_color");
-    uni_.face_shading     = glGetUniformLocation(prog_, "u_face_shading");
-    uni_.emissive         = glGetUniformLocation(prog_, "u_emissive");
-    uni_.pixel_lock         = glGetUniformLocation(prog_, "u_pixel_lock");
-    uni_.texels_per_block   = glGetUniformLocation(prog_, "u_texels_per_block");
-    uni_.tex_array          = glGetUniformLocation(prog_, "u_atlas");
-    uni_.shadow             = glGetUniformLocation(prog_, "u_shadow");
-    uni_.shadows_enabled    = glGetUniformLocation(prog_, "u_shadows_enabled");
-    uni_.light_vp           = glGetUniformLocation(prog_, "u_light_vp");
-    uni_.shadow_center      = glGetUniformLocation(prog_, "u_shadow_center");
-    uni_.shadow_half_extent = glGetUniformLocation(prog_, "u_shadow_half_extent");
-    uni_.shadow_bias        = glGetUniformLocation(prog_, "u_shadow_bias");
-    uni_.heightmap          = glGetUniformLocation(prog_, "u_heightmap");
-    uni_.heightmap_size     = glGetUniformLocation(prog_, "u_heightmap_size");
-    uni_.light_count        = glGetUniformLocation(prog_, "u_light_count");
-    uni_.light_pos          = glGetUniformLocation(prog_, "u_light_pos");
-    uni_.light_color        = glGetUniformLocation(prog_, "u_light_color");
-    uni_.lantern_radius     = glGetUniformLocation(prog_, "u_lantern_radius");
-    uni_.lantern_intensity  = glGetUniformLocation(prog_, "u_lantern_intensity");
+    tex_array_ = texture_array_build_from_registry(cfg.texels_per_block, cfg.save_atlas_debug);
+    if (!tex_array_) {
+        std::fprintf(stderr, "[chunk_renderer] falha ao montar atlas de texturas\n");
+        shader_destroy(prog_cutout_);
+        shader_destroy(prog_);
+        prog_cutout_ = 0;
+        prog_ = 0;
+        return false;
+    }
 
-    // Liga a textura no slot 0 e tabela de emissao das camadas (ate 256 entradas).
     float emissive_table[block_id::MAX_TEXTURES] = {};
     const auto& tex_layers = block_texture_layers();
     for (size_t i = 0; i < tex_layers.size() && i < (size_t)block_id::MAX_TEXTURES; ++i) {
         emissive_table[i] = tex_layers[i].emissao;
     }
-    glUseProgram(prog_);
-    glUniform1i(uni_.tex_array, 0);
-    glUniform1i(uni_.shadow, 1);
-    glUniform1i(uni_.heightmap, 2);
-    glUniform1fv(uni_.emissive, block_id::MAX_TEXTURES, emissive_table);
-    glUseProgram(0);
+
+    query_uniforms(prog_, uni_, emissive_table);
+    query_uniforms(prog_cutout_, uni_cutout_, emissive_table);
 
     return true;
+}
+
+void ChunkRenderer::query_uniforms(GLuint prog, Uniforms& uni, const float* emissive_table) {
+    uni.model            = glGetUniformLocation(prog, "u_model");
+    uni.view             = glGetUniformLocation(prog, "u_view");
+    uni.proj             = glGetUniformLocation(prog, "u_proj");
+    uni.chunk_origin     = glGetUniformLocation(prog, "u_chunk_origin");
+    uni.sun_dir          = glGetUniformLocation(prog, "u_sun_dir");
+    uni.sun_color        = glGetUniformLocation(prog, "u_sun_color");
+    uni.ambient_color    = glGetUniformLocation(prog, "u_ambient_color");
+    uni.ambient_min      = glGetUniformLocation(prog, "u_ambient_min");
+    uni.fog_start        = glGetUniformLocation(prog, "u_fog_start");
+    uni.fog_end          = glGetUniformLocation(prog, "u_fog_end");
+    uni.fog_color        = glGetUniformLocation(prog, "u_fog_color");
+    uni.face_shading     = glGetUniformLocation(prog, "u_face_shading");
+    uni.emissive         = glGetUniformLocation(prog, "u_emissive");
+    uni.pixel_lock         = glGetUniformLocation(prog, "u_pixel_lock");
+    uni.texels_per_block   = glGetUniformLocation(prog, "u_texels_per_block");
+    uni.tex_array          = glGetUniformLocation(prog, "u_atlas");
+    uni.shadow             = glGetUniformLocation(prog, "u_shadow");
+    uni.shadows_enabled    = glGetUniformLocation(prog, "u_shadows_enabled");
+    uni.light_vp           = glGetUniformLocation(prog, "u_light_vp");
+    uni.shadow_center      = glGetUniformLocation(prog, "u_shadow_center");
+    uni.shadow_half_extent = glGetUniformLocation(prog, "u_shadow_half_extent");
+    uni.shadow_bias        = glGetUniformLocation(prog, "u_shadow_bias");
+    uni.heightmap          = glGetUniformLocation(prog, "u_heightmap");
+    uni.heightmap_size     = glGetUniformLocation(prog, "u_heightmap_size");
+    uni.light_count        = glGetUniformLocation(prog, "u_light_count");
+    uni.light_pos          = glGetUniformLocation(prog, "u_light_pos");
+    uni.light_color        = glGetUniformLocation(prog, "u_light_color");
+    uni.lantern_radius     = glGetUniformLocation(prog, "u_lantern_radius");
+    uni.lantern_intensity  = glGetUniformLocation(prog, "u_lantern_intensity");
+
+    glUseProgram(prog);
+    glUniform1i(uni.tex_array, 0);
+    glUniform1i(uni.shadow, 1);
+    glUniform1i(uni.heightmap, 2);
+    glUniform1fv(uni.emissive, block_id::MAX_TEXTURES, emissive_table);
+    glUseProgram(0);
 }
 
 void ChunkRenderer::destroy() {
     for (auto& kv : chunks_) {
         destroy_mesh(kv.second.opaque);
+        destroy_mesh(kv.second.cutout);
         destroy_mesh(kv.second.transparent);
     }
     chunks_.clear();
-    if (tex_array_) { glDeleteTextures(1, &tex_array_); tex_array_ = 0; }
-    if (prog_)      { shader_destroy(prog_); prog_ = 0; }
+    if (tex_array_)   { glDeleteTextures(1, &tex_array_); tex_array_ = 0; }
+    if (prog_cutout_) { shader_destroy(prog_cutout_); prog_cutout_ = 0; }
+    if (prog_)        { shader_destroy(prog_); prog_ = 0; }
 }
 
 void ChunkRenderer::destroy_mesh(GpuMesh& m) {
@@ -158,6 +173,7 @@ void ChunkRenderer::upload_mesh(const ChunkMeshUpdate& up) {
     const bool is_new = (chunks_.find(up.pos) == chunks_.end());
     ChunkGpu& g = chunks_[up.pos];
     upload_one(g.opaque, up.opaque_vertices, up.opaque_indices);
+    upload_one(g.cutout, up.cutout_vertices, up.cutout_indices);
     upload_one(g.transparent, up.transparent_vertices,
                up.transparent_indices);
 
@@ -174,6 +190,7 @@ void ChunkRenderer::unload_chunk(const ChunkPos& cp) {
         mark_neighbors_lights_dirty(cp);
     }
     destroy_mesh(it->second.opaque);
+    destroy_mesh(it->second.cutout);
     destroy_mesh(it->second.transparent);
     chunks_.erase(it);
 }
@@ -237,12 +254,12 @@ void ChunkRenderer::rebuild_chunk_lights(const ChunkPos& cp, ChunkGpu& g) {
     }
 }
 
-void ChunkRenderer::upload_chunk_lights(const ChunkPos& cp, ChunkGpu& g) {
+void ChunkRenderer::upload_chunk_lights(const Uniforms& uni, const ChunkPos& cp, ChunkGpu& g) {
     if (g.lights_dirty) {
         rebuild_chunk_lights(cp, g);
     }
     const int n = std::min((int)g.nearby_lights.size(), 16);
-    glUniform1i(uni_.light_count, n);
+    glUniform1i(uni.light_count, n);
     if (n > 0) {
         glm::vec3 pos[16];
         glm::vec3 col[16];
@@ -254,15 +271,46 @@ void ChunkRenderer::upload_chunk_lights(const ChunkPos& cp, ChunkGpu& g) {
                                g.nearby_lights[i].g,
                                g.nearby_lights[i].b);
         }
-        glUniform3fv(uni_.light_pos, n, glm::value_ptr(pos[0]));
-        glUniform3fv(uni_.light_color, n, glm::value_ptr(col[0]));
+        glUniform3fv(uni.light_pos, n, glm::value_ptr(pos[0]));
+        glUniform3fv(uni.light_color, n, glm::value_ptr(col[0]));
     }
+}
+
+void ChunkRenderer::apply_common_uniforms(const Uniforms& uni,
+                                          const glm::mat4& view_rot,
+                                          const glm::mat4& proj,
+                                          const LightingParams& lp) {
+    glUniformMatrix4fv(uni.view, 1, GL_FALSE, glm::value_ptr(view_rot));
+    glUniformMatrix4fv(uni.proj, 1, GL_FALSE, glm::value_ptr(proj));
+    glUniform3fv(uni.sun_dir, 1, glm::value_ptr(lp.sun_dir));
+    glUniform3fv(uni.sun_color, 1, glm::value_ptr(lp.sun_color));
+    glUniform3fv(uni.ambient_color, 1, glm::value_ptr(lp.ambient_color));
+    glUniform1f(uni.ambient_min, lp.ambient_min);
+    glUniform1f(uni.fog_start, lp.fog_start);
+    glUniform1f(uni.fog_end, lp.fog_end);
+    glUniform3fv(uni.fog_color, 1, glm::value_ptr(lp.fog_color));
+    glUniform1i(uni.pixel_lock, lp.pixel_lock ? 1 : 0);
+    glUniform1f(uni.texels_per_block, (float)lp.texels_per_block);
+    glUniform1i(uni.shadows_enabled, (lp.shadows_enabled && lp.shadow_tex) ? 1 : 0);
+    glUniformMatrix4fv(uni.light_vp, 1, GL_FALSE, glm::value_ptr(lp.light_vp));
+    glUniform3fv(uni.shadow_center, 1, glm::value_ptr(lp.shadow_center));
+    glUniform1f(uni.shadow_half_extent, lp.shadow_half_extent);
+    glUniform1f(uni.shadow_bias, lp.shadow_bias);
+    glUniform1i(uni.heightmap_size, lp.heightmap_size);
+    glUniform1f(uni.lantern_radius, lantern_radius_);
+    glUniform1f(uni.lantern_intensity, lantern_intensity_);
+
+    float fs[6] = {
+        lp.shading.topo, lp.shading.base, lp.shading.leste,
+        lp.shading.oeste, lp.shading.sul, lp.shading.norte
+    };
+    glUniform1fv(uni.face_shading, 6, fs);
 }
 
 void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
                          const glm::vec3& cam_pos,
                          const LightingParams& lp) {
-    if (!prog_) return;
+    if (!prog_ || !prog_cutout_) return;
 
     // Frustum em coordenadas de mundo, para o culling.
     glm::mat4 vp = proj * view;
@@ -272,8 +320,6 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
     // relativo a camera.
     glm::mat4 view_rot = glm::mat4(glm::mat3(view));
 
-    // Uniforms comuns.
-    glUseProgram(prog_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, tex_array_);
     glActiveTexture(GL_TEXTURE1);
@@ -282,38 +328,14 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
     glBindTexture(GL_TEXTURE_2D, lp.heightmap_tex);
     glActiveTexture(GL_TEXTURE0);
 
-    glUniformMatrix4fv(uni_.view, 1, GL_FALSE, glm::value_ptr(view_rot));
-    glUniformMatrix4fv(uni_.proj, 1, GL_FALSE, glm::value_ptr(proj));
-    glUniform3fv(uni_.sun_dir, 1, glm::value_ptr(lp.sun_dir));
-    glUniform3fv(uni_.sun_color, 1, glm::value_ptr(lp.sun_color));
-    glUniform3fv(uni_.ambient_color, 1, glm::value_ptr(lp.ambient_color));
-    glUniform1f(uni_.ambient_min, lp.ambient_min);
-    glUniform1f(uni_.fog_start, lp.fog_start);
-    glUniform1f(uni_.fog_end, lp.fog_end);
-    glUniform3fv(uni_.fog_color, 1, glm::value_ptr(lp.fog_color));
-    glUniform1i(uni_.pixel_lock, lp.pixel_lock ? 1 : 0);
-    glUniform1f(uni_.texels_per_block, (float)lp.texels_per_block);
-    glUniform1i(uni_.shadows_enabled, (lp.shadows_enabled && lp.shadow_tex) ? 1 : 0);
-    glUniformMatrix4fv(uni_.light_vp, 1, GL_FALSE, glm::value_ptr(lp.light_vp));
-    glUniform3fv(uni_.shadow_center, 1, glm::value_ptr(lp.shadow_center));
-    glUniform1f(uni_.shadow_half_extent, lp.shadow_half_extent);
-    glUniform1f(uni_.shadow_bias, lp.shadow_bias);
-    glUniform1i(uni_.heightmap_size, lp.heightmap_size);
-    glUniform1f(uni_.lantern_radius, lantern_radius_);
-    glUniform1f(uni_.lantern_intensity, lantern_intensity_);
-
-    // Tabela de pesos de ambiente por face, na ordem do shader (face_index).
-    float fs[6] = {
-        lp.shading.topo, lp.shading.base, lp.shading.leste,
-        lp.shading.oeste, lp.shading.sul, lp.shading.norte
-    };
-    glUniform1fv(uni_.face_shading, 6, fs);
-
     const float S = (float)world_const::CHUNK_SIZE;
 
     // -------- Passada 1: opacos --------
     last_drawn_opaque_ = 0;
     last_drawn_transparent_ = 0;
+
+    glUseProgram(prog_);
+    apply_common_uniforms(uni_, view_rot, proj, lp);
 
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
@@ -335,14 +357,39 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
         glm::mat4 model = glm::translate(glm::mat4(1.0f), origin - cam_pos);
         glUniformMatrix4fv(uni_.model, 1, GL_FALSE, glm::value_ptr(model));
         glUniform3fv(uni_.chunk_origin, 1, glm::value_ptr(origin));
-        upload_chunk_lights(cp, g);
+        upload_chunk_lights(uni_, cp, g);
 
         glBindVertexArray(g.opaque.vao);
         glDrawElements(GL_TRIANGLES, (GLsizei)g.opaque.index_count,
                        GL_UNSIGNED_INT, nullptr);
     }
 
-    // -------- Passada 2: transparentes, ordenados do mais distante --------
+    // -------- Passada 2: recortados (alpha test) --------
+    glUseProgram(prog_cutout_);
+    apply_common_uniforms(uni_cutout_, view_rot, proj, lp);
+
+    for (auto& kv : chunks_) {
+        const ChunkPos& cp = kv.first;
+        ChunkGpu& g = kv.second;
+        if (!g.cutout.valid) continue;
+
+        glm::vec3 origin((float)cp.x * S, (float)cp.y * S, (float)cp.z * S);
+        glm::vec3 mn = origin;
+        glm::vec3 mx = origin + glm::vec3(S);
+        if (!aabb_in_frustum(frustum, mn, mx)) continue;
+
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), origin - cam_pos);
+        glUniformMatrix4fv(uni_cutout_.model, 1, GL_FALSE, glm::value_ptr(model));
+        glUniform3fv(uni_cutout_.chunk_origin, 1, glm::value_ptr(origin));
+        upload_chunk_lights(uni_cutout_, cp, g);
+
+        glBindVertexArray(g.cutout.vao);
+        glDrawElements(GL_TRIANGLES, (GLsizei)g.cutout.index_count,
+                       GL_UNSIGNED_INT, nullptr);
+    }
+
+    // -------- Passada 3: transparentes, ordenados do mais distante --------
+    glUseProgram(prog_);
     transp_order_.clear();
     for (auto& kv : chunks_) {
         const ChunkPos& cp = kv.first;
@@ -376,7 +423,7 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
         glm::mat4 model = glm::translate(glm::mat4(1.0f), origin - cam_pos);
         glUniformMatrix4fv(uni_.model, 1, GL_FALSE, glm::value_ptr(model));
         glUniform3fv(uni_.chunk_origin, 1, glm::value_ptr(origin));
-        upload_chunk_lights(e.pos, *e.gpu);
+        upload_chunk_lights(uni_, e.pos, *e.gpu);
 
         glBindVertexArray(e.gpu->transparent.vao);
         glDrawElements(GL_TRIANGLES, (GLsizei)e.gpu->transparent.index_count,
@@ -400,7 +447,8 @@ void ChunkRenderer::draw_shadow_pass(const ShadowMap& shadow) const {
     for (const auto& kv : chunks_) {
         const ChunkPos& cp = kv.first;
         const GpuMesh&  op = kv.second.opaque;
-        if (!op.valid) continue;
+        const GpuMesh&  cu = kv.second.cutout;
+        if (!op.valid && !cu.valid) continue;
 
         const glm::vec3 rel_origin((float)cp.x * S - center.x,
                                    (float)cp.y * S - center.y,
@@ -408,9 +456,16 @@ void ChunkRenderer::draw_shadow_pass(const ShadowMap& shadow) const {
         if (!aabb_in_frustum(fr, rel_origin, rel_origin + glm::vec3(S))) continue;
 
         shadow.set_chunk_rel(rel_origin);
-        glBindVertexArray(op.vao);
-        glDrawElements(GL_TRIANGLES, (GLsizei)op.index_count,
-                       GL_UNSIGNED_INT, nullptr);
+        if (op.valid) {
+            glBindVertexArray(op.vao);
+            glDrawElements(GL_TRIANGLES, (GLsizei)op.index_count,
+                           GL_UNSIGNED_INT, nullptr);
+        }
+        if (cu.valid) {
+            glBindVertexArray(cu.vao);
+            glDrawElements(GL_TRIANGLES, (GLsizei)cu.index_count,
+                           GL_UNSIGNED_INT, nullptr);
+        }
     }
 
     glBindVertexArray(0);

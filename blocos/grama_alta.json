@@ -1,0 +1,11 @@
+{
+  "id": 17,
+  "nome": "Grama Alta",
+  "modelo": "cruz",
+  "transparencia": "recortada",
+  "projeta_sombra": true,
+  "substituivel": true,
+  "colocavel": true,
+  "tecla": 4,
+  "texturas": { "todas": "grama_alta.png" }
+}

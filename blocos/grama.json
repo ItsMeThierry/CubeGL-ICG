@@ -3,7 +3,5 @@
   "nome": "Grama",
   "modelo": "cubo",
   "opaco": true,
-  "colocavel": true,
-  "tecla": 3,
   "texturas": { "topo": "grama_topo.png", "lado": "grama_lado.png", "base": "terra.png" }
 }

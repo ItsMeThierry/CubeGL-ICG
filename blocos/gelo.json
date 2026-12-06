@@ -1,0 +1,8 @@
+{
+  "id": 11,
+  "nome": "Gelo",
+  "modelo": "cubo",
+  "transparencia": "translucida",
+  "culla_iguais": true,
+  "texturas": { "todas": "gelo.png" }
+}

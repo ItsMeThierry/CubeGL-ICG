@@ -64,9 +64,10 @@ public:
     // Libera os buffers de um chunk (ChunkUnload).
     void unload_chunk(const ChunkPos& cp);
 
-    // Desenha todos os chunks, em duas passadas:
+    // Desenha todos os chunks, em tres passadas:
     //   1. opacos (depth write on, sem blend);
-    //   2. transparentes, ordenados do mais distante ao mais proximo (depth
+    //   2. recortados (alpha test, depth write on, sem blend);
+    //   3. transparentes, ordenados do mais distante ao mais proximo (depth
     //      write off, blend on).
     // Aplica frustum culling por AABB de chunk.
     // `cam_pos` e a posicao do jogador (do snapshot); o deslocamento relativo
@@ -75,7 +76,7 @@ public:
               const glm::vec3& cam_pos,
               const LightingParams& lp);
 
-    // Passe de sombra: desenha somente os meshes opacos no FBO de profundidade.
+    // Passe de sombra: desenha os meshes opacos e recortados no FBO de profundidade.
     void draw_shadow_pass(const ShadowMap& shadow) const;
 
     // Quantos chunks passaram pelo frustum culling no ultimo frame (opacos e
@@ -93,21 +94,29 @@ private:
     };
     struct ChunkGpu {
         GpuMesh opaque;
+        GpuMesh cutout;
         GpuMesh transparent;
         std::vector<PointLight> own_lights;
         std::vector<PointLight> nearby_lights;
         bool lights_dirty = true;
     };
 
+    struct Uniforms;
     void destroy_mesh(GpuMesh& m);
     void upload_one(GpuMesh& m,
                     const std::vector<Vertex>& verts,
                     const std::vector<std::uint32_t>& idx);
     void mark_neighbors_lights_dirty(const ChunkPos& cp);
     void rebuild_chunk_lights(const ChunkPos& cp, ChunkGpu& g);
-    void upload_chunk_lights(const ChunkPos& cp, ChunkGpu& g);
+    void upload_chunk_lights(const Uniforms& uni, const ChunkPos& cp, ChunkGpu& g);
+    void query_uniforms(GLuint prog, Uniforms& uni, const float* emissive_table);
+    void apply_common_uniforms(const Uniforms& uni,
+                               const glm::mat4& view_rot,
+                               const glm::mat4& proj,
+                               const LightingParams& lp);
 
     GLuint prog_ = 0;
+    GLuint prog_cutout_ = 0;
     GLuint tex_array_ = 0;
 
     int   max_lights_per_chunk_ = 8;
@@ -147,7 +156,7 @@ private:
         GLint light_color = -1;
         GLint lantern_radius = -1;
         GLint lantern_intensity = -1;
-    } uni_;
+    } uni_, uni_cutout_;
 
     struct TranspDraw {
         float dist2;
