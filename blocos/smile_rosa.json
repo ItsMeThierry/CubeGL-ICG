@@ -1,0 +1,9 @@
+{
+  "id": 22,
+  "nome": "Smile Rosa",
+  "modelo": "cubo",
+  "opaco": true,
+  "colocavel": true,
+  "tecla": 2,
+  "texturas": { "topo": "smile_rosa_frente.png", "lado": "smile_rosa_lado.png", "base": "smile_rosa_lado.png" }
+}

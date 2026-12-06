@@ -3,7 +3,5 @@
   "nome": "Terra",
   "modelo": "cubo",
   "opaco": true,
-  "colocavel": true,
-  "tecla": 2,
   "texturas": { "todas": "terra.png" }
 }

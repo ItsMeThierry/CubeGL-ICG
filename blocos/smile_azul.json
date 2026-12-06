@@ -1,0 +1,9 @@
+{
+  "id": 21,
+  "nome": "Smile Azul",
+  "modelo": "cubo",
+  "opaco": true,
+  "colocavel": true,
+  "tecla": 1,
+  "texturas": { "topo": "smile_azul_frente.png", "lado": "smile_azul_lado.png", "base": "smile_azul_lado.png" }
+}

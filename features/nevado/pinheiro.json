@@ -1,0 +1,21 @@
+{
+    "nome": "pinheiro",
+    "tipo": "arvore",
+    "ordem": 10,
+    "distribuicao": { "modo": "grade", "celula": 6, "probabilidade": 0.5},
+    "colocacao": {
+        "bloco_base": ["grama_nevada"],
+        "meio": "ar",
+        "altura": { "min": 97, "max": 180 }
+    },
+    "geracao": {
+        "tronco": { "bloco": "carvalho", "altura": [6, 9]},
+        "copa": {
+            "bloco": "folha_pinheiro",
+            "forma": "cone",
+            "raio_base": 3,
+            "altura_copa": 7,
+            "irregularidade": 0.25
+        }
+    }
+}
