@@ -37,7 +37,7 @@
     "inclinacao_orbita_graus": 25
   },
   "fog": {
-    "inicio_relativo": 0.1
+    "inicio_relativo": 0.6
   },
   "iluminacao": {
     "pixel_lock": true,

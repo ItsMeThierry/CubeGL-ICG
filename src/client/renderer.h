@@ -110,7 +110,8 @@ private:
     void mark_neighbors_lights_dirty(const ChunkPos& cp);
     void rebuild_chunk_lights(const ChunkPos& cp, ChunkGpu& g);
     void upload_chunk_lights(const Uniforms& uni, const ChunkPos& cp, ChunkGpu& g);
-    void query_uniforms(GLuint prog, Uniforms& uni, const float* emissive_table);
+    void query_uniforms(GLuint prog, Uniforms& uni, const float* emissive_table,
+                        int water_layer, int glass_layer);
     void apply_common_uniforms(const Uniforms& uni,
                                const glm::mat4& view_rot,
                                const glm::mat4& proj,
@@ -141,6 +142,8 @@ private:
         GLint fog_color = -1;
         GLint face_shading = -1;
         GLint emissive = -1;
+        GLint water_layer = -1;
+        GLint glass_layer = -1;
         GLint pixel_lock = -1;
         GLint texels_per_block = -1;
         GLint tex_array = -1;
