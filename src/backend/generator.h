@@ -1,25 +1,14 @@
 #pragma once
 
-#include "config.h"
+#include "biome_loader.h"
 #include "chunk.h"
+#include "config.h"
+#include "feature_placement.h"
+#include "noise_field.h"
 
 #include <cstdint>
-#include <memory>
+#include <string>
 #include <vector>
-#include <utility>
-
-// Forward declaration para nao vazar o FastNoiseLite no header.
-class FastNoiseLite;
-
-// Gerador de mundo (semana 2, versao provisoria 2D).
-//
-// Cobre apenas o que a "Parte 3" da semana 1 precisa: um terreno simples por
-// altura 2D, deterministico para uma seed. Biomas em JSON, cavernas,
-// erosao avancada etc. entram na semana 2; este header ja reserva os pontos
-// de extensao.
-//
-// O gerador e SEM ESTADO por chunk: gerar_chunk(cp) so depende de (cp, seed).
-// Isso permite regenerar um chunk nao modificado sem salvar em disco.
 
 class Generator {
 public:
@@ -29,44 +18,46 @@ public:
     Generator(const Generator&) = delete;
     Generator& operator=(const Generator&) = delete;
 
-    // Inicializa com a config. Deriva uma seed por mapa a partir de cfg.seed.
-    void init(const Config& cfg);
+    void init(const Config& cfg, const char* biomes_dir = "biomas");
 
-    // Preenche os blocos do chunk `cp` (que ja deve existir e estar zerado).
-    // Nao mexe em luz: a iluminacao e responsabilidade de outra parte.
     void generate_chunk(const ChunkPos& cp, Chunk& chunk) const;
 
-    // Altura da superficie do terreno na coluna (wx, wz), em coordenadas de
-    // mundo. Util para posicionar o jogador e (mais tarde) arvores.
     int surface_height_at(int wx, int wz) const;
 
+    const char* biome_name_at(int wx, int wz) const;
+
+    struct BiomeSample {
+        const char* name = "?";
+        float temperature     = 0.0f;
+        float erosion         = 0.0f;
+        float continentalness = 0.0f;
+    };
+    BiomeSample biome_sample_at(int wx, int wz) const;
+
+    struct ColumnInfo {
+        int          height          = 1;
+        const Biome* biome           = nullptr;
+        float        temperature     = 0.0f;
+        float        erosion         = 0.0f;
+        float        continentalness = 0.0f;
+    };
+    ColumnInfo column_info_at(int wx, int wz) const;
+
 private:
-    // --- ruido 2D ---
-    float sample_continentalidade(float wx, float wz) const;
-    float sample_erosao(float wx, float wz) const;
-    float sample_temperatura(float wx, float wz) const;
-    float sample_relevo(float wx, float wz) const;
+    const Biome& select_biome(float cont, float eros, float temp) const;
 
-    // --- curvas ---
-    // Interpolacao linear por partes sobre cfg.curves_X (pares x,y ordenados).
-    static float eval_curve(const std::vector<std::pair<float, float>>& c,
-                            float x);
-
-    // Altura final do terreno na coluna (inteira, ja com clamp).
+    int compute_height_from_samples(float cont, float eros, float rel) const;
     int compute_height(int wx, int wz) const;
 
-    // Bloco de superficie escolhido pela temperatura (bioma simplificado).
-    BlockID surface_block(float temperatura) const;
-    BlockID subsurface_block(float temperatura) const;
+    bool is_carved_at(int wx, int wy, int wz, const ColumnInfo* col_hint = nullptr) const;
+    void carve_caves(const ChunkPos& cp,
+                     const ColumnInfo* local_cols,
+                     Chunk& chunk) const;
 
     Config cfg_{};
+    NoiseField noise_{};
 
-    // FastNoiseLite por mapa. `unique_ptr` para esconder a implementacao.
-    std::unique_ptr<FastNoiseLite> noise_cont_;
-    std::unique_ptr<FastNoiseLite> noise_eros_;
-    std::unique_ptr<FastNoiseLite> noise_temp_;
-    std::unique_ptr<FastNoiseLite> noise_rel_;
-
-    // Profundidade do subsolo (fixo nesta versao; biomas JSON na semana 2).
-    int subsurface_depth_ = 4;
+    std::vector<Biome> biomes_;
+    Biome              fallback_biome_{};
+    int                max_feature_reach_xz_ = 0;
 };

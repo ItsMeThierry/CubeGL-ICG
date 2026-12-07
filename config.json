@@ -13,23 +13,24 @@
     "alcance_raycast": 8
   },
   "mundo": {
-    "seed": 12345,
+    "seed": 12345678,
     "nome": "mundo1",
-    "raio_chunks": 5,
-    "nivel_do_mar": 96,
-    "margem_superficie_cavernas": 6
+    "raio_chunks": 4,
+    "nivel_do_mar": 192,
+    "margem_superficie_cavernas": 6,
+    "features_ativas": true
   },
   "ruido": {
     "continentalidade": { "frequencia": 0.0008, "oitavas": 4 },
     "erosao":           { "frequencia": 0.0015, "oitavas": 4 },
     "temperatura":      { "frequencia": 0.0010, "oitavas": 3 },
     "relevo":           { "frequencia": 0.0100, "oitavas": 5 },
-    "cavernas_grandes": { "frequencia": 0.0200, "oitavas": 2, "limiar": 0.6 },
+    "cavernas_grandes": { "frequencia": 0.0200, "oitavas": 3, "limiar": 0.25 },
     "tuneis":           { "frequencia": 0.0150, "oitavas": 1, "epsilon": 0.05 }
   },
   "curvas": {
-    "continentalidade": [[-1.0, 60], [-0.15, 94], [0.0, 100], [1.0, 125]],
-    "erosao":           [[-1.0, 140], [0.0, 40], [1.0, 4]]
+    "continentalidade": [[-1.0, 160], [-0.2, 160], [-0.15, 190], [0.0, 200], [1.0, 200]],
+    "erosao":           [[-1.0, 200], [-0.33, 100], [0.0, 40], [0.33, 4], [1.0, 0]]
   },
   "ciclo_dia": {
     "duracao_segundos": 240,
@@ -42,7 +43,7 @@
   "iluminacao": {
     "pixel_lock": true,
     "texels_por_bloco": 16,
-    "ambiente_minimo": 0.04,
+    "ambiente_minimo": 0.5,
     "luzes_por_chunk": 8,
     "lanternas": { "raio": 12, "intensidade": 1.5 },
     "peso_ambiente_face": {

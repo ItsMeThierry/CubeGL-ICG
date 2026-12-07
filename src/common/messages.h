@@ -92,6 +92,9 @@ struct PlayerSnapshot {
     std::int32_t chunk_z = 0;
     std::int32_t chunks_loaded = 0;
     const char* biome_name = "?";
+    float biome_temp = 0.0f;
+    float biome_eros = 0.0f;
+    float biome_cont = 0.0f;
     BlockID selected_block = 1;
 };
 

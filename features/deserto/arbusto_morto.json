@@ -1,0 +1,8 @@
+{
+  "nome": "arbusto_morto",
+  "tipo": "planta",
+  "ordem": 20,
+  "distribuicao": { "modo": "coluna", "probabilidade": 0.005 },
+  "colocacao": { "bloco_base": ["areia"], "meio": "ar" },
+  "geracao": { "bloco": "arbusto_morto" }
+}

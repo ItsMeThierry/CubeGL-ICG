@@ -1,0 +1,7 @@
+{
+  "id": 13,
+  "nome": "Pinheiro",
+  "modelo": "cubo",
+  "opaco": true,
+  "texturas": { "todas": "pinheiro.png" }
+}

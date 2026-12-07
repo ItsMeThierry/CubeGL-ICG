@@ -1,0 +1,7 @@
+{
+  "id": 20,
+  "nome": "Grama Nevada",
+  "modelo": "cubo",
+  "opaco": true,
+  "texturas": { "topo": "neve.png", "lado": "grama_nevada_lado.png", "base": "terra.png" }
+}

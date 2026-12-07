@@ -129,7 +129,6 @@ void World::update_loaded_region(float px, float py, float pz,
         if (dx * dx + dy * dy + dz * dz > unload_r2) to_remove.push_back(cp);
     }
     for (const auto& cp : to_remove) {
-        // save dos dirty entra na semana 4
         chunks_.erase(cp);
         out_unloaded.push_back(cp);
     }

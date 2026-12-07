@@ -1,0 +1,8 @@
+{
+  "id": 15,
+  "nome": "Folha de Pinheiro",
+  "modelo": "cubo",
+  "transparencia": "recortada",
+  "projeta_sombra": true,
+  "texturas": { "todas": "folha_pinheiro.png" }
+}

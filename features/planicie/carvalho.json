@@ -1,0 +1,21 @@
+{
+    "nome": "carvalho",
+    "tipo": "arvore",
+    "ordem": 10,
+    "distribuicao": { "modo": "grade", "celula": 7, "probabilidade": 0.07},
+    "colocacao": {
+        "bloco_base": ["grama", "terra"],
+        "meio": "ar",
+        "altura": { "min": 97, "max": 384 }
+    },
+    "geracao": {
+        "tronco": { "bloco": "carvalho", "altura": [4, 6]},
+        "copa": {
+            "bloco": "folha_carvalho",
+            "forma": "esfera",
+            "raio": 2.5,
+            "centro_y": -1,
+            "irregularidade": 0.25
+        }
+    }
+}

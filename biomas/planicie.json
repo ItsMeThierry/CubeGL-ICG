@@ -1,0 +1,11 @@
+{
+  "nome": "planicie",
+  "prioridade": 5,
+  "continentalidade": { "min": -0.33, "max": 1.0  },
+  "temperatura":      { "min": -0.16, "max": 0.16 },
+  "erosao":           { "min": 0.4,   "max": 1.0  },
+  "bloco_superficie": "grama",
+  "bloco_subsolo": "terra",
+  "profundidade_subsolo": 4,
+  "pasta_features": "features/planicie"
+}

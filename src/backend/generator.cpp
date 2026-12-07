@@ -1,49 +1,26 @@
-// src/backend/generator.cpp
-
-// Unico ponto do projeto que define a implementacao do FastNoiseLite.
-// Sem isso, o linker reclama de simbolos indefinidos.
-#define FNL_IMPL
-#include "FastNoiseLite.h"
-
 #include "generator.h"
+
+#include "caves.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace {
 
-// Deriva uma seed estavel para um mapa a partir da seed do mundo.
-// (FNV-1a de 32 bits aplicado sobre a seed + constante do mapa.)
-std::uint32_t derive_seed(std::uint32_t base, std::uint32_t salt) {
-    std::uint32_t h = base ^ salt;
-    h ^= h >> 16;
-    h *= 0x7feb352dU;
-    h ^= h >> 15;
-    h *= 0x846ca68bU;
-    h ^= h >> 16;
-    return h;
+CaveColumnInfo to_cave_col(const Generator::ColumnInfo& col) {
+    return CaveColumnInfo{col.height, col.biome};
 }
 
-// FastNoiseLite nao e const nos getters de configuracao, entao guardamos os
-// ponteiros como unique_ptr e expomos versoes const via const_cast aqui.
-// (A chamada GetNoise() e thread-safe apos configuracao, segundo o README.)
-float sample_noise(const FastNoiseLite& n, float x, float y, float z) {
-    return const_cast<FastNoiseLite&>(n).GetNoise(x, y, z);
-}
-float sample_noise_2d(const FastNoiseLite& n, float x, float y) {
-    return const_cast<FastNoiseLite&>(n).GetNoise(x, y);
-}
-
-// Configura uma instancia com frequencia/oitavas do config.
-void configure_noise(FastNoiseLite& n, std::uint32_t seed,
-                     float freq, int octaves) {
-    n.SetSeed((int)seed);
-    n.SetNoiseType(FastNoiseLite::NoiseType_Perlin);
-    n.SetFrequency(freq);
-    n.SetFractalType(FastNoiseLite::FractalType_FBm);
-    n.SetFractalOctaves(octaves);
-    // Lacunaridade e ganho padrao do FBM do FastNoiseLite ja sao razoaveis.
+FeatureColumnInfo to_feature_col(const Generator::ColumnInfo& col) {
+    return FeatureColumnInfo{
+        col.height,
+        col.biome,
+        col.temperature,
+        col.erosion,
+        col.continentalness
+    };
 }
 
 } // namespace
@@ -51,151 +28,175 @@ void configure_noise(FastNoiseLite& n, std::uint32_t seed,
 Generator::Generator() = default;
 Generator::~Generator() = default;
 
-void Generator::init(const Config& cfg) {
+void Generator::init(const Config& cfg, const char* biomes_dir) {
     cfg_ = cfg;
-    subsurface_depth_ = 4;
+    noise_.init(cfg_);
 
-    noise_cont_ = std::make_unique<FastNoiseLite>();
-    noise_eros_ = std::make_unique<FastNoiseLite>();
-    noise_temp_ = std::make_unique<FastNoiseLite>();
-    noise_rel_  = std::make_unique<FastNoiseLite>();
-
-    const auto& R = cfg_.noise;
-    configure_noise(*noise_cont_,
-                    derive_seed(cfg_.seed, 0x9E3779B9u),
-                    R.continental.frequency, R.continental.octaves);
-    configure_noise(*noise_eros_,
-                    derive_seed(cfg_.seed, 0x85EBCA6Bu),
-                    R.erosion.frequency, R.erosion.octaves);
-    configure_noise(*noise_temp_,
-                    derive_seed(cfg_.seed, 0xC2B2AE35u),
-                    R.temperature.frequency, R.temperature.octaves);
-    configure_noise(*noise_rel_,
-                    derive_seed(cfg_.seed, 0x27D4EB2Fu),
-                    R.relief.frequency, R.relief.octaves);
+    BiomeLoadResult loaded = load_biomes_from_dir(biomes_dir);
+    biomes_ = std::move(loaded.biomes);
+    fallback_biome_ = std::move(loaded.fallback_biome);
+    max_feature_reach_xz_ = loaded.max_feature_reach_xz;
 }
 
-// --- Amostragem de ruido (coordenadas de mundo) ---
-
-float Generator::sample_continentalidade(float wx, float wz) const {
-    return sample_noise_2d(*noise_cont_, wx, wz);
-}
-float Generator::sample_erosao(float wx, float wz) const {
-    return sample_noise_2d(*noise_eros_, wx, wz);
-}
-float Generator::sample_temperatura(float wx, float wz) const {
-    return sample_noise_2d(*noise_temp_, wx, wz);
-}
-float Generator::sample_relevo(float wx, float wz) const {
-    return sample_noise_2d(*noise_rel_, wx, wz);
+const Biome& Generator::select_biome(float cont, float eros, float temp) const {
+    return select_biome_for_climate(biomes_, fallback_biome_, cont, eros, temp);
 }
 
-// --- Curvas ---
+int Generator::compute_height_from_samples(float cont, float eros, float rel) const {
+    const float base = NoiseField::eval_curve(cfg_.curve_continentalidade, cont);
+    const float amp  = NoiseField::eval_curve(cfg_.curve_erosao, eros);
+    const float h    = base + amp * rel;
 
-float Generator::eval_curve(const std::vector<std::pair<float, float>>& c,
-                            float x) {
-    if (c.empty()) return 0.0f;
-    if (c.size() == 1) return c[0].second;
-    if (x <= c.front().first) return c.front().second;
-    if (x >= c.back().first)  return c.back().second;
-
-    // Busca linear (curvas sao curtas: 3-5 pontos).
-    for (std::size_t i = 0; i + 1 < c.size(); ++i) {
-        float x0 = c[i].first,     y0 = c[i].second;
-        float x1 = c[i + 1].first, y1 = c[i + 1].second;
-        if (x >= x0 && x <= x1) {
-            if (x1 == x0) return y0;
-            float t = (x - x0) / (x1 - x0);
-            return y0 + t * (y1 - y0);
-        }
-    }
-    return c.back().second;
-}
-
-// --- Altura e bioma ---
-
-int Generator::compute_height(int wx, int wz) const {
-    float cont = sample_continentalidade((float)wx, (float)wz);
-    float eros = sample_erosao((float)wx, (float)wz);
-    float rel  = sample_relevo((float)wx, (float)wz);
-
-    float base = eval_curve(cfg_.curve_continentalidade, cont);
-    float amp  = eval_curve(cfg_.curve_erosao, eros);
-    // O relevo varia em [-1, 1]; a amplitude ja e a altura maxima em blocos.
-    // Multiplicar direto pode gerar picos negativos; clampamos no fim.
-    float h = base + amp * rel;
-
-    int hi = (int)std::lround(h);
-    if (hi < 1)   hi = 1;
-    if (hi > world_const::WORLD_HEIGHT - 2)
+    int hi = static_cast<int>(std::lround(h));
+    if (hi < 1) hi = 1;
+    if (hi > world_const::WORLD_HEIGHT - 2) {
         hi = world_const::WORLD_HEIGHT - 2;
+    }
     return hi;
 }
 
-BlockID Generator::surface_block(float temperatura) const {
-    if (temperatura < -0.25f) return block_id_or("neve", block_id_or("pedra"));
-    if (temperatura >  0.25f) return block_id_or("areia", block_id_or("pedra"));
-    return block_id_or("grama", block_id_or("pedra"));
-}
-
-BlockID Generator::subsurface_block(float temperatura) const {
-    if (temperatura > 0.25f) return block_id_or("areia", block_id_or("pedra")); // deserto
-    return block_id_or("terra", block_id_or("pedra"));
+int Generator::compute_height(int wx, int wz) const {
+    const float cont = noise_.sample_continentalidade(static_cast<float>(wx), static_cast<float>(wz));
+    const float eros = noise_.sample_erosao(static_cast<float>(wx), static_cast<float>(wz));
+    const float rel  = noise_.sample_relevo(static_cast<float>(wx), static_cast<float>(wz));
+    return compute_height_from_samples(cont, eros, rel);
 }
 
 int Generator::surface_height_at(int wx, int wz) const {
     return compute_height(wx, wz);
 }
 
-// --- Geracao de chunk ---
+Generator::BiomeSample Generator::biome_sample_at(int wx, int wz) const {
+    const float cont = noise_.sample_continentalidade(static_cast<float>(wx), static_cast<float>(wz));
+    const float eros = noise_.sample_erosao(static_cast<float>(wx), static_cast<float>(wz));
+    const float temp = noise_.sample_temperatura(static_cast<float>(wx), static_cast<float>(wz));
+
+    BiomeSample out;
+    out.name            = select_biome(cont, eros, temp).name.c_str();
+    out.temperature     = temp;
+    out.erosion         = eros;
+    out.continentalness = cont;
+    return out;
+}
+
+const char* Generator::biome_name_at(int wx, int wz) const {
+    return biome_sample_at(wx, wz).name;
+}
+
+Generator::ColumnInfo Generator::column_info_at(int wx, int wz) const {
+    const float cont = noise_.sample_continentalidade(static_cast<float>(wx), static_cast<float>(wz));
+    const float eros = noise_.sample_erosao(static_cast<float>(wx), static_cast<float>(wz));
+    const float temp = noise_.sample_temperatura(static_cast<float>(wx), static_cast<float>(wz));
+    const float rel  = noise_.sample_relevo(static_cast<float>(wx), static_cast<float>(wz));
+
+    ColumnInfo info;
+    info.height          = compute_height_from_samples(cont, eros, rel);
+    info.biome           = &select_biome(cont, eros, temp);
+    info.temperature     = NoiseField::clamp_unit(temp);
+    info.erosion         = NoiseField::clamp_unit(eros);
+    info.continentalness = NoiseField::clamp_unit(cont);
+    return info;
+}
+
+bool Generator::is_carved_at(int wx, int wy, int wz, const ColumnInfo* col_hint) const {
+    if (wy < 1) return false;
+
+    ColumnInfo col_storage;
+    const ColumnInfo* col = col_hint;
+    if (!col) {
+        col_storage = column_info_at(wx, wz);
+        col = &col_storage;
+    }
+
+    const CaveColumnInfo hint = to_cave_col(*col);
+    return is_cave_carved_at(noise_, cfg_, wx, wy, wz, &hint);
+}
+
+void Generator::carve_caves(const ChunkPos& cp,
+                            const ColumnInfo* local_cols,
+                            Chunk& chunk) const {
+    constexpr int NUM_COLS = world_const::CHUNK_SIZE * world_const::CHUNK_SIZE;
+    std::vector<CaveColumnInfo> cave_cols(NUM_COLS);
+    for (int i = 0; i < NUM_COLS; ++i) {
+        cave_cols[i] = to_cave_col(local_cols[i]);
+    }
+    carve_caves_in_chunk(noise_, cfg_, cp, cave_cols.data(), chunk);
+}
 
 void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
-    // Coordenadas de mundo da base do chunk.
-    const int base_x = (int)cp.x * world_const::CHUNK_SIZE;
-    const int base_y = (int)cp.y * world_const::CHUNK_SIZE;
-    const int base_z = (int)cp.z * world_const::CHUNK_SIZE;
+    const int base_x = static_cast<int>(cp.x) * world_const::CHUNK_SIZE;
+    const int base_y = static_cast<int>(cp.y) * world_const::CHUNK_SIZE;
+    const int base_z = static_cast<int>(cp.z) * world_const::CHUNK_SIZE;
 
-    // Para cada coluna do chunk, calcula altura, bioma e preenche de baixo
-    // para cima. Otimizacao simples: as amostras 2D sao por coluna, nao por
-    // bloco.
+    constexpr int NUM_COLS = world_const::CHUNK_SIZE * world_const::CHUNK_SIZE;
+    ColumnInfo local_cols[NUM_COLS];
+
     for (int lz = 0; lz < world_const::CHUNK_SIZE; ++lz) {
         for (int lx = 0; lx < world_const::CHUNK_SIZE; ++lx) {
-            const int wx = base_x + lx;
-            const int wz = base_z + lz;
+            const float wx = static_cast<float>(base_x + lx);
+            const float wz = static_cast<float>(base_z + lz);
 
-            const int h      = compute_height(wx, wz);
-            const float temp = sample_temperatura((float)wx, (float)wz);
-            const BlockID surf = surface_block(temp);
-            const BlockID sub  = subsurface_block(temp);
-            const BlockID agua = block_id_or("agua");
-            const BlockID pedra = block_id_or("pedra");
+            const float cont = noise_.sample_continentalidade(wx, wz);
+            const float eros = noise_.sample_erosao(wx, wz);
+            const float temp = noise_.sample_temperatura(wx, wz);
+            const float rel  = noise_.sample_relevo(wx, wz);
+
+            const int h = compute_height_from_samples(cont, eros, rel);
+            const Biome& biome = select_biome(cont, eros, temp);
+            const bool freeze = biome.freezes_water;
+            const BlockID surf = biome.surface_block;
+            const BlockID sub  = biome.subsurface_block;
+            const int sub_depth = biome.subsurface_depth;
+
+            ColumnInfo& ci = local_cols[lz * world_const::CHUNK_SIZE + lx];
+            ci.height          = h;
+            ci.biome           = &biome;
+            ci.temperature     = NoiseField::clamp_unit(temp);
+            ci.erosion         = NoiseField::clamp_unit(eros);
+            ci.continentalness = NoiseField::clamp_unit(cont);
 
             for (int ly = 0; ly < world_const::CHUNK_SIZE; ++ly) {
                 const int wy = base_y + ly;
                 if (wy > h) {
-                    // Acima da superficie: agua ou ar.
                     if (wy <= cfg_.sea_level) {
-                        chunk.set(lx, ly, lz, agua);
+                        BlockID water = block_id_or("agua");
+                        if (freeze && wy == cfg_.sea_level) {
+                            water = block_id_or("gelo");
+                        }
+                        chunk.set(lx, ly, lz, water);
                     } else {
                         chunk.set(lx, ly, lz, block_id::AR);
                     }
                 } else if (wy == h) {
                     chunk.set(lx, ly, lz, surf);
-                } else if (wy > h - 1 - subsurface_depth_) {
-                    // Camada de subsolo.
+                } else if (wy >= h - sub_depth) {
                     chunk.set(lx, ly, lz, sub);
                 } else {
-                    // Rocha.
-                    chunk.set(lx, ly, lz, pedra);
+                    chunk.set(lx, ly, lz, block_id_or("pedra"));
                 }
             }
         }
     }
 
-    // Sem cavernas nesta versao (semana 2, RF-05).
-    // Sem minerios, arvores etc.
+    carve_caves(cp, local_cols, chunk);
+
+    std::vector<FeatureColumnInfo> feat_cols(NUM_COLS);
+    for (int i = 0; i < NUM_COLS; ++i) {
+        feat_cols[i] = to_feature_col(local_cols[i]);
+    }
+
+    FeaturePlacementContext feat_ctx{
+        cfg_,
+        noise_,
+        cp,
+        chunk,
+        feat_cols.data(),
+        max_feature_reach_xz_,
+        [this](int wx, int wz) { return to_feature_col(column_info_at(wx, wz)); },
+        [this](int wx, int wz) { return surface_height_at(wx, wz); }
+    };
+    apply_features_to_chunk(feat_ctx);
 
     chunk.generated = true;
     chunk.needsMesh = true;
-    // `dirty` fica como estava: geracao nao e modificacao do jogador.
 }

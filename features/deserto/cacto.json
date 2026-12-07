@@ -1,0 +1,13 @@
+{
+    "nome": "cacto",
+    "tipo": "coluna",
+    "ordem": 10,
+    "distribuicao": { "modo": "coluna", "probabilidade": 0.005 },
+    "colocacao": {
+        "bloco_base": ["areia"],
+        "meio": "ar",
+        "altura": {"min": 97, "max": 384},
+        "laterais_livres": true
+    },
+    "geracao": { "bloco": "cacto", "altura": [1, 4] }
+}
