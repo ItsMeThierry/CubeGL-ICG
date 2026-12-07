@@ -416,7 +416,7 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    glDisable(GL_CULL_FACE); // faces transparentes podem ser vistas por tras
+    glEnable(GL_CULL_FACE);
 
     for (const auto& e : transp_order_) {
         glm::vec3 origin((float)e.pos.x * S, (float)e.pos.y * S, (float)e.pos.z * S);
@@ -430,7 +430,6 @@ void ChunkRenderer::draw(const glm::mat4& view, const glm::mat4& proj,
                        GL_UNSIGNED_INT, nullptr);
     }
 
-    glEnable(GL_CULL_FACE);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
     glBindVertexArray(0);

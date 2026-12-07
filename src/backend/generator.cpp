@@ -1,5 +1,3 @@
-// src/backend/generator.cpp
-
 // Unico ponto do projeto que define a implementacao do FastNoiseLite.
 // Sem isso, o linker reclama de simbolos indefinidos.
 #define FNL_IMPL
@@ -35,6 +33,28 @@ std::uint32_t derive_seed(std::uint32_t base, std::uint32_t salt) {
 // (A chamada GetNoise() e thread-safe apos configuracao, segundo o README.)
 float sample_noise_2d(const FastNoiseLite& n, float x, float y) {
     return const_cast<FastNoiseLite&>(n).GetNoise(x, y);
+}
+
+float sample_noise_3d(const FastNoiseLite& n, float x, float y, float z) {
+    return const_cast<FastNoiseLite&>(n).GetNoise(x, y, z);
+}
+
+inline float lerp1d(float a, float b, float t) {
+    return a + t * (b - a);
+}
+
+float trilerp(float c000, float c100, float c010, float c110,
+              float c001, float c101, float c011, float c111,
+              float tx, float ty, float tz) {
+    const float c00 = lerp1d(c000, c100, tx);
+    const float c10 = lerp1d(c010, c110, tx);
+    const float c01 = lerp1d(c001, c101, tx);
+    const float c11 = lerp1d(c011, c111, tx);
+
+    const float c0 = lerp1d(c00, c10, ty);
+    const float c1 = lerp1d(c01, c11, ty);
+
+    return lerp1d(c0, c1, tz);
 }
 
 // Configura uma instancia com frequencia/oitavas do config.
@@ -148,7 +168,26 @@ bool parse_biome_file(const std::filesystem::path& path, Biome& out) {
         }
     }
 
+    if (j.contains("congela_agua")) {
+        if (j["congela_agua"].is_boolean()) {
+            out.freezes_water = j["congela_agua"].get<bool>();
+        } else {
+            std::fprintf(stderr,
+                "[biomas] '%s' (campo 'congela_agua'): deveria ser booleano\n",
+                path.string().c_str());
+        }
+    }
+
     return true;
+}
+
+// Converte coordenada inteira de mundo para indice de celula da grade de passo STEP (floor div)
+// e fator fracionario t in [0, 1). Funciona corretamente para coordenadas negativas.
+inline void grid_cell_and_frac(int w, int step, int& cell, float& t) {
+    int rem = w % step;
+    if (rem < 0) rem += step;
+    cell = (w - rem) / step;
+    t = static_cast<float>(rem) / static_cast<float>(step);
 }
 
 } // namespace
@@ -163,6 +202,9 @@ void Generator::init(const Config& cfg, const char* biomes_dir) {
     noise_eros_ = std::make_unique<FastNoiseLite>();
     noise_temp_ = std::make_unique<FastNoiseLite>();
     noise_rel_  = std::make_unique<FastNoiseLite>();
+    noise_caves_large_ = std::make_unique<FastNoiseLite>();
+    noise_tunnel_a_    = std::make_unique<FastNoiseLite>();
+    noise_tunnel_b_    = std::make_unique<FastNoiseLite>();
 
     const auto& R = cfg_.noise;
     configure_noise(*noise_cont_,
@@ -177,6 +219,15 @@ void Generator::init(const Config& cfg, const char* biomes_dir) {
     configure_noise(*noise_rel_,
                     derive_seed(cfg_.seed, 0x27D4EB2Fu),
                     R.relief.frequency, R.relief.octaves);
+    configure_noise(*noise_caves_large_,
+                    derive_seed(cfg_.seed, 0x517CC1B7u),
+                    R.caves_large.frequency, R.caves_large.octaves);
+    configure_noise(*noise_tunnel_a_,
+                    derive_seed(cfg_.seed, 0x2C1B3C6Du),
+                    R.tunnels.frequency, R.tunnels.octaves);
+    configure_noise(*noise_tunnel_b_,
+                    derive_seed(cfg_.seed, 0x297A2D39u),
+                    R.tunnels.frequency, R.tunnels.octaves);
 
     load_biomes(biomes_dir);
 }
@@ -287,7 +338,7 @@ float Generator::eval_curve(const std::vector<std::pair<float, float>>& c,
     return c.back().second;
 }
 
-// --- Altura e bioma ---
+// --- Altura, bioma e caverna ---
 
 int Generator::compute_height_from_samples(float cont, float eros, float rel) const {
     float base = eval_curve(cfg_.curve_continentalidade, cont);
@@ -344,6 +395,208 @@ Generator::ColumnInfo Generator::column_info_at(int wx, int wz) const {
     return info;
 }
 
+// Avalia exatamente o mesmo campo de caverna usado em carve_caves,
+// mas em um ponto arbitrario (wx, wy, wz) — inclusive fora do chunk.
+bool Generator::is_carved_at(int wx, int wy, int wz) const {
+    if (wy < 1) return false;
+
+    constexpr int STEP = world_const::CHUNK_SIZE / 4; // 4 blocos (mesmo passo de carve_caves)
+
+    int cx, cy, cz;
+    float tx, ty, tz;
+    grid_cell_and_frac(wx, STEP, cx, tx);
+    grid_cell_and_frac(wy, STEP, cy, ty);
+    grid_cell_and_frac(wz, STEP, cz, tz);
+
+    const float x0 = static_cast<float>(cx * STEP);
+    const float x1 = static_cast<float>((cx + 1) * STEP);
+    const float y0 = static_cast<float>(cy * STEP);
+    const float y1 = static_cast<float>((cy + 1) * STEP);
+    const float z0 = static_cast<float>(cz * STEP);
+    const float z1 = static_cast<float>((cz + 1) * STEP);
+
+    const float n_large = trilerp(
+        sample_noise_3d(*noise_caves_large_, x0, y0, z0),
+        sample_noise_3d(*noise_caves_large_, x1, y0, z0),
+        sample_noise_3d(*noise_caves_large_, x0, y1, z0),
+        sample_noise_3d(*noise_caves_large_, x1, y1, z0),
+        sample_noise_3d(*noise_caves_large_, x0, y0, z1),
+        sample_noise_3d(*noise_caves_large_, x1, y0, z1),
+        sample_noise_3d(*noise_caves_large_, x0, y1, z1),
+        sample_noise_3d(*noise_caves_large_, x1, y1, z1),
+        tx, ty, tz
+    );
+
+    if (n_large > cfg_.noise.caves_large.threshold) {
+        return true;
+    }
+
+    const float tunnel_eps = cfg_.noise.tunnels.epsilon;
+    if (tunnel_eps > 0.0f) {
+        const float n_ta = trilerp(
+            sample_noise_3d(*noise_tunnel_a_, x0, y0, z0),
+            sample_noise_3d(*noise_tunnel_a_, x1, y0, z0),
+            sample_noise_3d(*noise_tunnel_a_, x0, y1, z0),
+            sample_noise_3d(*noise_tunnel_a_, x1, y1, z0),
+            sample_noise_3d(*noise_tunnel_a_, x0, y0, z1),
+            sample_noise_3d(*noise_tunnel_a_, x1, y0, z1),
+            sample_noise_3d(*noise_tunnel_a_, x0, y1, z1),
+            sample_noise_3d(*noise_tunnel_a_, x1, y1, z1),
+            tx, ty, tz
+        );
+        const float n_tb = trilerp(
+            sample_noise_3d(*noise_tunnel_b_, x0, y0, z0),
+            sample_noise_3d(*noise_tunnel_b_, x1, y0, z0),
+            sample_noise_3d(*noise_tunnel_b_, x0, y1, z0),
+            sample_noise_3d(*noise_tunnel_b_, x1, y1, z0),
+            sample_noise_3d(*noise_tunnel_b_, x0, y0, z1),
+            sample_noise_3d(*noise_tunnel_b_, x1, y0, z1),
+            sample_noise_3d(*noise_tunnel_b_, x0, y1, z1),
+            sample_noise_3d(*noise_tunnel_b_, x1, y1, z1),
+            tx, ty, tz
+        );
+
+        if (std::fabs(n_ta) < tunnel_eps && std::fabs(n_tb) < tunnel_eps) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Generator::carve_caves(const ChunkPos& cp,
+                            const ColumnInfo* local_cols,
+                            Chunk& chunk) const {
+    constexpr int STEP = world_const::CHUNK_SIZE / 4; // 8 celulas de 4x4x4
+    constexpr int GRID_N = (world_const::CHUNK_SIZE / STEP) + 1; // 9 nos
+
+    const int base_x = static_cast<int>(cp.x) * world_const::CHUNK_SIZE;
+    const int base_y = static_cast<int>(cp.y) * world_const::CHUNK_SIZE;
+    const int base_z = static_cast<int>(cp.z) * world_const::CHUNK_SIZE;
+
+    const float cave_thresh = cfg_.noise.caves_large.threshold;
+    const float tunnel_eps  = cfg_.noise.tunnels.epsilon;
+
+    if (base_y + world_const::CHUNK_SIZE - 1 < 1) return;
+
+    // O teto maximo possivel e a propria altura da superficie.
+    int max_col_h = 1;
+    for (int i = 0; i < world_const::CHUNK_SIZE * world_const::CHUNK_SIZE; ++i) {
+        if (local_cols[i].height > max_col_h) {
+            max_col_h = local_cols[i].height;
+        }
+    }
+    if (base_y > max_col_h) return;
+
+    float grid_large[GRID_N * GRID_N * GRID_N];
+    float grid_tun_a[GRID_N * GRID_N * GRID_N];
+    float grid_tun_b[GRID_N * GRID_N * GRID_N];
+
+    auto gidx = [&](int gx, int gy, int gz) -> int {
+        return (gz * GRID_N + gy) * GRID_N + gx;
+    };
+
+    for (int gz = 0; gz < GRID_N; ++gz) {
+        const float wz = static_cast<float>(base_z + gz * STEP);
+        for (int gy = 0; gy < GRID_N; ++gy) {
+            const float wy = static_cast<float>(base_y + gy * STEP);
+            for (int gx = 0; gx < GRID_N; ++gx) {
+                const float wx = static_cast<float>(base_x + gx * STEP);
+                const int idx = gidx(gx, gy, gz);
+                grid_large[idx] = sample_noise_3d(*noise_caves_large_, wx, wy, wz);
+                grid_tun_a[idx] = sample_noise_3d(*noise_tunnel_a_,    wx, wy, wz);
+                grid_tun_b[idx] = sample_noise_3d(*noise_tunnel_b_,    wx, wy, wz);
+            }
+        }
+    }
+
+    const BlockID air_id   = block_id::AR;
+    const BlockID water_id = block_id_or("agua");
+    const BlockID ice_id   = block_id_or("gelo");
+
+    for (int cz = 0; cz < GRID_N - 1; ++cz) {
+        for (int cy = 0; cy < GRID_N - 1; ++cy) {
+            for (int cx = 0; cx < GRID_N - 1; ++cx) {
+                const float l000 = grid_large[gidx(cx,     cy,     cz    )];
+                const float l100 = grid_large[gidx(cx + 1, cy,     cz    )];
+                const float l010 = grid_large[gidx(cx,     cy + 1, cz    )];
+                const float l110 = grid_large[gidx(cx + 1, cy + 1, cz    )];
+                const float l001 = grid_large[gidx(cx,     cy,     cz + 1)];
+                const float l101 = grid_large[gidx(cx + 1, cy,     cz + 1)];
+                const float l011 = grid_large[gidx(cx,     cy + 1, cz + 1)];
+                const float l111 = grid_large[gidx(cx + 1, cy + 1, cz + 1)];
+
+                const float a000 = grid_tun_a[gidx(cx,     cy,     cz    )];
+                const float a100 = grid_tun_a[gidx(cx + 1, cy,     cz    )];
+                const float a010 = grid_tun_a[gidx(cx,     cy + 1, cz    )];
+                const float a110 = grid_tun_a[gidx(cx + 1, cy + 1, cz    )];
+                const float a001 = grid_tun_a[gidx(cx,     cy,     cz + 1)];
+                const float a101 = grid_tun_a[gidx(cx + 1, cy,     cz + 1)];
+                const float a011 = grid_tun_a[gidx(cx,     cy + 1, cz + 1)];
+                const float a111 = grid_tun_a[gidx(cx + 1, cy + 1, cz + 1)];
+
+                const float b000 = grid_tun_b[gidx(cx,     cy,     cz    )];
+                const float b100 = grid_tun_b[gidx(cx + 1, cy,     cz    )];
+                const float b010 = grid_tun_b[gidx(cx,     cy + 1, cz    )];
+                const float b110 = grid_tun_b[gidx(cx + 1, cy + 1, cz    )];
+                const float b001 = grid_tun_b[gidx(cx,     cy,     cz + 1)];
+                const float b101 = grid_tun_b[gidx(cx + 1, cy,     cz + 1)];
+                const float b011 = grid_tun_b[gidx(cx,     cy + 1, cz + 1)];
+                const float b111 = grid_tun_b[gidx(cx + 1, cy + 1, cz + 1)];
+
+                for (int dz = 0; dz < STEP; ++dz) {
+                    const int lz = cz * STEP + dz;
+                    const float tz = static_cast<float>(dz) / static_cast<float>(STEP);
+
+                    for (int dy = 0; dy < STEP; ++dy) {
+                        const int ly = cy * STEP + dy;
+                        const int wy = base_y + ly;
+                        if (wy < 1) continue;
+                        const float ty = static_cast<float>(dy) / static_cast<float>(STEP);
+
+                        for (int dx = 0; dx < STEP; ++dx) {
+                            const int lx = cx * STEP + dx;
+                            const int col_idx = lz * world_const::CHUNK_SIZE + lx;
+
+                            // Permite escavar ate o bloco de superficie inclusive.
+                            if (wy > local_cols[col_idx].height) continue;
+
+                            // Ignora ar, agua (e gelo) para nao desperdiçar ruido nem apagar liquidos.
+                            const BlockID cur = chunk.get(lx, ly, lz);
+                            if (cur == air_id || cur == water_id || cur == ice_id) {
+                                continue;
+                            }
+
+                            const float tx = static_cast<float>(dx) / static_cast<float>(STEP);
+                            const float n_large = trilerp(l000, l100, l010, l110,
+                                                          l001, l101, l011, l111,
+                                                          tx, ty, tz);
+                            bool carve = (n_large > cave_thresh);
+
+                            if (!carve && tunnel_eps > 0.0f) {
+                                const float n_ta = trilerp(a000, a100, a010, a110,
+                                                           a001, a101, a011, a111,
+                                                           tx, ty, tz);
+                                const float n_tb = trilerp(b000, b100, b010, b110,
+                                                           b001, b101, b011, b111,
+                                                           tx, ty, tz);
+                                if (std::fabs(n_ta) < tunnel_eps &&
+                                    std::fabs(n_tb) < tunnel_eps) {
+                                    carve = true;
+                                }
+                            }
+
+                            if (carve) {
+                                chunk.set(lx, ly, lz, air_id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // --- Geracao de chunk ---
 
 void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
@@ -358,7 +611,8 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
     //   2. Bloco de subsolo do bioma
     //   3. Bloco de superficie do bioma
     //   4. Agua em todo ar abaixo do nivel do mar (Y <= sea_level)
-    // (Cavernas ficam para depois.)
+    //   5. Cavernas
+    //   6. Features
     // Cache local das 32x32 colunas do chunk para evitar recomputar ruido nas features.
     ColumnInfo local_cols[world_const::CHUNK_SIZE * world_const::CHUNK_SIZE];
 
@@ -374,6 +628,7 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
 
             const int h = compute_height_from_samples(cont, eros, rel);
             const Biome& biome = select_biome(cont, eros, temp);
+            const bool freeze = biome.freezes_water;
             const BlockID surf = biome.surface_block;
             const BlockID sub  = biome.subsurface_block;
             const int sub_depth = biome.subsurface_depth;
@@ -389,7 +644,11 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
                 const int wy = base_y + ly;
                 if (wy > h) {
                     if (wy <= cfg_.sea_level) {
-                        chunk.set(lx, ly, lz, block_id_or("agua"));
+                        BlockID water = block_id_or("agua");
+                        if (freeze && wy == cfg_.sea_level) {
+                            water = block_id_or("gelo");   // só a camada de cima congela
+                        }
+                        chunk.set(lx, ly, lz, water);
                     } else {
                         chunk.set(lx, ly, lz, block_id::AR);
                     }
@@ -403,6 +662,9 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
             }
         }
     }
+
+    // Passo 5: Cavernas
+    carve_caves(cp, local_cols, chunk);
 
     // Passo 6: Features (decoracoes do bioma), por ultimo, sobre o terreno pronto.
     if (cfg_.features_enabled) {
@@ -438,6 +700,12 @@ void Generator::generate_chunk(const ChunkPos& cp, Chunk& chunk) const {
 
                     // Sorteio deterministico primeiro (barato e descarta a maioria).
                     if (!feature_should_spawn_at(f, cfg_.seed, wx, wz)) {
+                        continue;
+                    }
+
+                    // Se o bloco de superficie onde a feature nasce foi escavado por
+                    // uma caverna, aborta em TODOS os chunks (inclusive nos vizinhos).
+                    if (is_carved_at(wx, col.height, wz)) {
                         continue;
                     }
 

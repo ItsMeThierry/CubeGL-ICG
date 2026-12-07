@@ -297,6 +297,8 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
                             occluded = true;
                         } else if (info.cullaIguais && nb == id) {
                             occluded = true;
+                        } else if (id == agua_id && ninfo.transparencia == BlockTransparency::Translucida) {
+                            occluded = true;
                         } else if (id == agua_id && ninfo.submerso) {
                             occluded = true;
                         }

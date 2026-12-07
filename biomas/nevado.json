@@ -6,5 +6,6 @@
   "bloco_superficie": "grama_nevada",
   "bloco_subsolo": "terra",
   "profundidade_subsolo": 4,
+  "congela_agua": true,
   "pasta_features": "features/nevado"
 }

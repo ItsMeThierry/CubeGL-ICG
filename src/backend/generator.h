@@ -31,11 +31,12 @@ struct Biome {
     BlockID     surface_block    = block_id_or("grama");
     BlockID     subsurface_block = block_id_or("terra");
     int         subsurface_depth = 4;
+    bool        freezes_water    = false;
     std::vector<std::string> feature_dirs;
     std::vector<Feature>     features;
 };
 
-// Gerador de mundo procedural (semana 4, sem cavernas por enquanto).
+// Gerador de mundo procedural.
 //
 // Usa quatro mapas 2D de Perlin/FBM (continentalidade, erosao, temperatura
 // e relevo), curvas de altura por partes do config.json e biomas carregados
@@ -107,6 +108,12 @@ private:
     int compute_height_from_samples(float cont, float eros, float rel) const;
     int compute_height(int wx, int wz) const;
 
+    // --- cavernas ---
+    bool is_carved_at(int wx, int wy, int wz) const;
+    void carve_caves(const ChunkPos& cp,
+                     const ColumnInfo* local_cols,
+                     Chunk& chunk) const;
+
     Config cfg_{};
 
     // FastNoiseLite por mapa. `unique_ptr` para esconder a implementacao.
@@ -114,6 +121,9 @@ private:
     std::unique_ptr<FastNoiseLite> noise_eros_;
     std::unique_ptr<FastNoiseLite> noise_temp_;
     std::unique_ptr<FastNoiseLite> noise_rel_;
+    std::unique_ptr<FastNoiseLite> noise_caves_large_;
+    std::unique_ptr<FastNoiseLite> noise_tunnel_a_;
+    std::unique_ptr<FastNoiseLite> noise_tunnel_b_;
 
     // Biomas ordenados por prioridade decrescente.
     std::vector<Biome> biomes_;

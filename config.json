@@ -25,7 +25,7 @@
     "erosao":           { "frequencia": 0.0015, "oitavas": 4 },
     "temperatura":      { "frequencia": 0.0010, "oitavas": 3 },
     "relevo":           { "frequencia": 0.0100, "oitavas": 5 },
-    "cavernas_grandes": { "frequencia": 0.0200, "oitavas": 2, "limiar": 0.6 },
+    "cavernas_grandes": { "frequencia": 0.0200, "oitavas": 3, "limiar": 0.25 },
     "tuneis":           { "frequencia": 0.0150, "oitavas": 1, "epsilon": 0.05 }
   },
   "curvas": {
