@@ -184,11 +184,14 @@ void ClientApp::run() {
     const glm::vec3 zenith(0.239f, 0.482f, 0.851f);
     const glm::vec3 horizon(0.749f, 0.890f, 1.000f);
 
-    // Neblina atmosferica: inicio em (raio - 2 chunks), maximo em (raio - 1 chunk).
+    // Neblina atmosferica: inicio em [(raio_de_render - 1 chunk) * coeficiente de inicio relativo],
+    //                      maximo em (raio_de_render - 1 chunk).
+    const float fog_relative    = cfg_.fog_start_relative;
     const float chunk_size      = static_cast<float>(world_const::CHUNK_SIZE);
     const float render_distance = static_cast<float>(cfg_.chunk_radius) * chunk_size;
-    const float fog_start       = std::max(0.0f, render_distance - 2.0f * chunk_size);
-    const float fog_end         = std::max(fog_start + 1.0f, render_distance - 1.0f * chunk_size);
+    const float fog_border      = render_distance - chunk_size; 
+    const float fog_start       = std::max(0.0f, fog_relative * fog_border);
+    const float fog_end         = std::max(fog_start + 1.0f, fog_border);
 
     // Orcamento de uploads por frame (documento: "por exemplo, 4 chunks").
     const int UPLOAD_BUDGET_PER_FRAME = 4;
