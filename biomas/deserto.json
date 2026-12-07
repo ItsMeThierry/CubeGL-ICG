@@ -1,7 +1,7 @@
 {
   "nome": "deserto",
   "prioridade": 10,
-  "temperatura":      { "min": 0.33, "max": 1.0 },
+  "temperatura":      { "min": 0.16, "max": 1.0 },
   "continentalidade": { "min": -0.15, "max": 1.0 },
   "bloco_superficie": "areia",
   "bloco_subsolo": "areia",

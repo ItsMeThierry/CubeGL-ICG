@@ -60,6 +60,10 @@ set(BACKEND_SOURCES
     src/backend/player.cpp
     src/backend/world.cpp
     src/backend/generator.cpp
+    src/backend/biome_loader.cpp
+    src/backend/noise_field.cpp
+    src/backend/caves.cpp
+    src/backend/feature_placement.cpp
     src/backend/biome_features.cpp
     src/backend/lighting.cpp
     src/backend/mesher.cpp

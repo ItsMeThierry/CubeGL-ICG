@@ -16,7 +16,7 @@
     "seed": 12345678,
     "nome": "mundo1",
     "raio_chunks": 4,
-    "nivel_do_mar": 96,
+    "nivel_do_mar": 192,
     "margem_superficie_cavernas": 6,
     "features_ativas": true
   },
@@ -29,8 +29,8 @@
     "tuneis":           { "frequencia": 0.0150, "oitavas": 1, "epsilon": 0.05 }
   },
   "curvas": {
-    "continentalidade": [[-1.0, 60], [-0.2, 60], [-0.15, 94], [0.0, 100], [1.0, 100]],
-    "erosao":           [[-1.0, 140], [0.0, 40], [0.5, 0], [1.0, 0]]
+    "continentalidade": [[-1.0, 160], [-0.2, 160], [-0.15, 190], [0.0, 200], [1.0, 200]],
+    "erosao":           [[-1.0, 200], [-0.33, 100], [0.0, 40], [0.33, 4], [1.0, 0]]
   },
   "ciclo_dia": {
     "duracao_segundos": 240,

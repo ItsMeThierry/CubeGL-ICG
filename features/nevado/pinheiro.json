@@ -6,7 +6,7 @@
     "colocacao": {
         "bloco_base": ["grama_nevada"],
         "meio": "ar",
-        "altura": { "min": 97, "max": 180 }
+        "altura": { "min": 97, "max": 384 }
     },
     "geracao": {
         "tronco": { "bloco": "carvalho", "altura": [6, 9]},

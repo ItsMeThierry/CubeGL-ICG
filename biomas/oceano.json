@@ -2,6 +2,7 @@
   "nome": "oceano",
   "prioridade": 30,
   "continentalidade": { "min": -1.0, "max": -0.15 },
+  "erosao":           { "min": -1.0, "max": -0.33 },
   "bloco_superficie": "areia",
   "bloco_subsolo": "areia",
   "profundidade_subsolo": 4,

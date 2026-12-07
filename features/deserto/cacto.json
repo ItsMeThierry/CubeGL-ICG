@@ -6,7 +6,7 @@
     "colocacao": {
         "bloco_base": ["areia"],
         "meio": "ar",
-        "altura": {"min": 97, "max": 200},
+        "altura": {"min": 97, "max": 384},
         "laterais_livres": true
     },
     "geracao": { "bloco": "cacto", "altura": [1, 4] }
