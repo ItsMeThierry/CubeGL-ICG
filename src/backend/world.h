@@ -31,6 +31,12 @@ public:
     // Garante que o chunk exista (cria vazio se preciso). Usado pela geracao.
     Chunk& ensure_chunk(const ChunkPos& p);
 
+    // Coleta os chunks carregados que estao fora do raio esferico `radius`
+    // ao redor de (px, py, pz), sem apagar nenhum chunk de `chunks_`.
+    void collect_chunks_outside_radius(float px, float py, float pz,
+                                       int radius,
+                                       std::vector<ChunkPos>& out_outside) const;
+
     // Atualiza a regiao carregada (esfera 3D) ao redor do jogador.
     // Carrega do mais proximo ao mais distante; descarrega com histerese
     // (raio + 1) para evitar carregar/descarregar em loop na borda.

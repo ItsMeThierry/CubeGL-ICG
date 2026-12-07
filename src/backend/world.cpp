@@ -67,6 +67,29 @@ Chunk& World::ensure_chunk(const ChunkPos& p) {
     return c;
 }
 
+void World::collect_chunks_outside_radius(float px, float py, float pz,
+                                           int radius,
+                                           std::vector<ChunkPos>& out_outside) const {
+    out_outside.clear();
+    if (radius < 0) return;
+
+    const int radius2 = radius * radius;
+    const int pcx = floor_div((int)std::floor(px), world_const::CHUNK_SIZE);
+    const int pcy = floor_div((int)std::floor(py), world_const::CHUNK_SIZE);
+    const int pcz = floor_div((int)std::floor(pz), world_const::CHUNK_SIZE);
+
+    out_outside.reserve(chunks_.size() / 4 + 1);
+    for (const auto& kv : chunks_) {
+        const ChunkPos& cp = kv.first;
+        const int dx = (int)cp.x - pcx;
+        const int dy = (int)cp.y - pcy;
+        const int dz = (int)cp.z - pcz;
+        if (dx * dx + dy * dy + dz * dz > radius2) {
+            out_outside.push_back(cp);
+        }
+    }
+}
+
 void World::update_loaded_region(float px, float py, float pz,
                                  std::vector<ChunkPos>& out_newly_loaded,
                                  std::vector<ChunkPos>& out_unloaded) {
@@ -120,14 +143,7 @@ void World::update_loaded_region(float px, float py, float pz,
 
     // --- Descarregamento com histerese 3D ---
     std::vector<ChunkPos> to_remove;
-    to_remove.reserve(chunks_.size() / 4 + 1);
-    for (const auto& kv : chunks_) {
-        const ChunkPos& cp = kv.first;
-        int dx = (int)cp.x - pcx;
-        int dy = (int)cp.y - pcy;
-        int dz = (int)cp.z - pcz;
-        if (dx * dx + dy * dy + dz * dz > unload_r2) to_remove.push_back(cp);
-    }
+    collect_chunks_outside_radius(px, py, pz, cfg_.chunk_radius + 1, to_remove);
     for (const auto& cp : to_remove) {
         chunks_.erase(cp);
         out_unloaded.push_back(cp);

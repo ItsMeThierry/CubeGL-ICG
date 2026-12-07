@@ -149,3 +149,10 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/features)
             $<TARGET_FILE_DIR:projeto_icg>/features
     )
 endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/mundos)
+    add_custom_command(TARGET projeto_icg POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_CURRENT_SOURCE_DIR}/mundos
+            $<TARGET_FILE_DIR:projeto_icg>/mundos
+    )
+endif()

@@ -14,6 +14,7 @@ static constexpr auto  TICK_PERIOD = std::chrono::microseconds(16667);
 
 static constexpr int GEN_BUDGET_PER_TICK  = 2;
 static constexpr int MESH_BUDGET_PER_TICK = 4;
+static constexpr int SAVE_BUDGET_PER_TICK = 4;
 
 Backend::Backend() : world_(cfg_) {}
 Backend::~Backend() { stop(); }
@@ -42,9 +43,23 @@ bool Backend::init(const char* config_path) {
     player_.px = 0.0f;
     player_.pz = 0.0f;
     player_.py = (float)(h + 10);
-
+    
     time_of_day_  = cfg_.day_initial_t;
     day_duration_ = cfg_.day_duration_s;
+
+    save_system_.init(cfg_, 8);
+
+    const auto& meta = save_system_.meta();
+    if (meta.loaded_from_disk) {
+        time_of_day_ = meta.time_of_day;
+        if (meta.player.valid) {
+            player_.px    = meta.player.px;
+            player_.py    = meta.player.py;
+            player_.pz    = meta.player.pz;
+            player_.yaw   = meta.player.yaw;
+            player_.pitch = meta.player.pitch;
+        }
+    }
 
     update_raycast();
     publish_snapshot();
@@ -61,12 +76,18 @@ void Backend::start() {
 void Backend::stop() {
     if (!running_.exchange(false)) return;
     stop_requested_.store(true);
+
+    if (thread_.joinable()) thread_.join();
+    
     input_queue_.shutdown();
     mesh_queue_.shutdown();
     unload_queue_.shutdown();
     heightmap_queue_.shutdown();
     block_broken_queue_.shutdown();
-    if (thread_.joinable()) thread_.join();
+    save_system_.flush_all(time_of_day_,
+                           player_.px, player_.py, player_.pz,
+                           player_.yaw, player_.pitch,
+                           &world_.chunks());
 }
 
 void Backend::run() {
@@ -118,6 +139,19 @@ void Backend::tick(float dt) {
         (int)std::floor(player_.pz));
 
     if (region_needs_update_ || !(cur_chunk == last_player_chunk_)) {
+        std::vector<ChunkPos> pending_unload;
+        world_.collect_chunks_outside_radius(player_.px, player_.py, player_.pz,
+                                             cfg_.chunk_radius + 1,
+                                             pending_unload);
+
+        for (const auto& cp : pending_unload) {
+            if (const Chunk* c = world_.get_chunk(cp)) {
+                if (c->generated) {
+                    save_system_.enqueue_chunk_save(*c);
+                }
+            }
+        }
+
         std::vector<ChunkPos> newly, unloaded;
         world_.update_loaded_region(player_.px, player_.py, player_.pz,
                                     newly, unloaded);
@@ -134,12 +168,15 @@ void Backend::tick(float dt) {
         region_needs_update_ = false;
     }
 
-    // 4a. Geracao.
+    // 4a. Geracao / carga de disco.
     process_generation(GEN_BUDGET_PER_TICK);
 
     // 4b. Meshing.
     collect_mesh_queue_from_world();
     process_meshing(MESH_BUDGET_PER_TICK);
+
+    // 4c. Gravacao em disco dentro do orcamento do tick.
+    save_system_.process_save_queue(SAVE_BUDGET_PER_TICK);
 
     // 5. Snapshot.
     publish_snapshot();
@@ -270,9 +307,11 @@ void Backend::process_generation(int budget) {
         if (!c) continue;
         if (c->generated) continue;
 
-        generator_.generate_chunk(cp, *c);
-        c->generated = true;
-        c->needsMesh = true;
+        if (!save_system_.try_load_chunk(*c)) {
+            generator_.generate_chunk(cp, *c);
+            c->generated = true;
+            c->needsMesh = true;
+        }
 
         publish_column_heightmap(cp.x, cp.z);
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "save.h"
 #include "config.h"
 #include "world.h"
 #include "player.h"
@@ -72,6 +73,7 @@ private:
     Player  player_;
     Generator generator_;
     Mesher    mesher_;
+    SaveSystem save_system_;
 
     Queue<InputState>      input_queue_;
     Queue<ChunkMeshUpdate> mesh_queue_;
