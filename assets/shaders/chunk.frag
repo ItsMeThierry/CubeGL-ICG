@@ -30,6 +30,8 @@ uniform vec3  u_fog_color;
 // Ordem de face_index: 0=topo, 1=base, 2=leste, 3=oeste, 4=sul, 5=norte
 uniform float u_face_shading[6];
 uniform float u_emissive[256];
+uniform int   u_water_layer;
+uniform int   u_glass_layer;
 
 uniform int   u_pixel_lock;
 uniform float u_texels_per_block;
@@ -72,16 +74,19 @@ void main() {
                        0.0, 1.0);
 
     int layer_idx = clamp(int(v_layer + 0.5), 0, 255);
-    if (u_emissive[layer_idx] >= 0.99) {
+    float emissive = clamp(u_emissive[layer_idx], 0.0, 1.0);
+    if (emissive >= 0.99) {
         // Lanternas sao totalmente claras: ignoram ambiente, sol, sombras e luzes.
         vec3 emissive_color = mix(tex.rgb, u_fog_color, fog);
         frag_color = vec4(emissive_color, tex.a);
         return;
     }
 
+    bool  is_water = (layer_idx == u_water_layer);
+    bool  is_glass = (layer_idx == u_glass_layer);
     bool  is_cross = (v_face == 6);
     int   face_idx = is_cross ? 0 : clamp(v_face, 0, 5);
-    vec3  N        = FACE_NORMALS[face_idx];
+    vec3  geom_N   = FACE_NORMALS[face_idx];
     float T        = max(u_texels_per_block, 1.0);
 
     vec3 local_ps;
@@ -91,10 +96,14 @@ void main() {
                    : v_local_pos;
     } else {
         local_ps = (u_pixel_lock != 0)
-                   ? snap_texel_local(v_local_pos, N, T)
-                   : (v_local_pos + N * (0.5 / T));
+                   ? snap_texel_local(v_local_pos, geom_N, T)
+                   : (v_local_pos + geom_N * (0.5 / T));
     }
     vec3 ps = u_chunk_origin + local_ps;
+
+    // A agua e sempre plana (N = +Y); outros blocos usam a normal da face.
+    int  shade_face = is_water ? 0 : face_idx;
+    vec3 N          = is_water ? vec3(0.0, 1.0, 0.0) : geom_N;
 
     // Visibilidade do ceu pela textura toroidal do heightmap (RF-14).
     float vis_sky = 1.0;
@@ -111,7 +120,7 @@ void main() {
         if (u_sun_dir.y <= 0.0) {
             sun_shadow = 0.0;
         } else if (ndotl > 0.0) {
-            vec3 rel_ps = (ps - u_shadow_center) + N * u_shadow_bias;
+            vec3 rel_ps = (ps - u_shadow_center) + geom_N * u_shadow_bias;
             vec4 ls     = u_light_vp * vec4(rel_ps, 1.0);
             vec3 sc     = (ls.xyz / ls.w) * 0.5 + 0.5;
 
@@ -128,7 +137,7 @@ void main() {
         }
     }
 
-    float face_weight = u_face_shading[face_idx];
+    float face_weight = u_face_shading[shade_face];
     vec3  ambient     = u_ambient_color * face_weight * mix(u_ambient_min, 1.0, vis_sky);
     vec3  sun         = u_sun_color * ndotl * sun_shadow;
 
@@ -148,8 +157,44 @@ void main() {
         }
     }
 
-    vec3 light_total = ambient + sun + point_sum;
-    vec3 color = mix(tex.rgb * light_total, u_fog_color, fog);
+    vec3  light_total = ambient + sun + point_sum;
+    vec3  lit_rgb     = mix(tex.rgb * light_total, tex.rgb, emissive);
+    float out_alpha   = tex.a;
 
-    frag_color = vec4(color, tex.a);
+    if (is_water || is_glass) {
+        // Direcao de visao pixel-locked (do texel para a camera).
+        vec3  cam_to_frag = v_world_rel - v_local_pos + local_ps;
+        float view_len    = length(cam_to_frag);
+        vec3  V           = (view_len > 1e-5) ? (-cam_to_frag / view_len) : vec3(0.0, 1.0, 0.0);
+
+        // Brilho especular de Blinn-Phong do sol.
+        vec3 specular = vec3(0.0);
+        if (u_sun_dir.y > 0.0 && ndotl > 0.0) {
+            vec3  L         = normalize(u_sun_dir);
+            vec3  H         = normalize(L + V);
+            float shininess = is_water ? 64.0 : 96.0;
+            float spec_str  = is_water ? 0.80 : 0.90;
+            float spec      = pow(max(dot(N, H), 0.0), shininess);
+            specular        = u_sun_color * sun_shadow * spec * spec_str;
+        }
+
+        if (is_water) {
+            // Fresnel (Schlick): aumenta reflexo do ceu e opacidade em angulos rasantes.
+            const float F0 = 0.04;
+            float ndotv    = clamp(abs(dot(N, V)), 0.0, 1.0);
+            float fresnel  = F0 + (1.0 - F0) * pow(1.0 - ndotv, 5.0);
+
+            lit_rgb   = mix(lit_rgb, u_fog_color, fresnel) + specular;
+            out_alpha = clamp(mix(tex.a, 1.0, fresnel), 0.0, 1.0);
+        } else {
+            lit_rgb += specular;
+        }
+
+        float spec_alpha = clamp(max(specular.r, max(specular.g, specular.b)), 0.0, 1.0);
+        out_alpha = max(out_alpha, spec_alpha);
+    }
+
+    vec3 color = mix(lit_rgb, u_fog_color, fog);
+
+    frag_color = vec4(color, out_alpha);
 }
