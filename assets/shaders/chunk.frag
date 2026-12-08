@@ -63,6 +63,14 @@ vec3 snap_texel_local(vec3 p, vec3 N, float T) {
     return mix(p, c, tang) + N * (0.5 / T);
 }
 
+// Termo especular de Blinn-Phong com protecao contra vetor meio nulo.
+float blinn_phong(vec3 N, vec3 L, vec3 V, float shininess) {
+    vec3  H   = L + V;
+    float len = length(H);
+    if (len <= 1e-5) return 0.0;
+    return pow(max(dot(N, H / len), 0.0), shininess);
+}
+
 void main() {
     vec4 tex = texture(u_atlas, vec3(v_uv, v_layer));
 #ifdef ALPHA_TEST
@@ -141,10 +149,24 @@ void main() {
     vec3  ambient     = u_ambient_color * face_weight * mix(u_ambient_min, 1.0, vis_sky);
     vec3  sun         = u_sun_color * ndotl * sun_shadow;
 
+    bool  is_specular = (is_water || is_glass);
+    vec3  V           = vec3(0.0, 1.0, 0.0);
+    float shininess   = is_water ? 64.0 : 96.0;
+    float spec_str    = is_water ? 0.80 : 0.90;
+    if (is_specular) {
+        // Direcao de visao pixel-locked (do texel para a camera).
+        vec3  cam_to_frag = v_world_rel - v_local_pos + local_ps;
+        float view_len    = length(cam_to_frag);
+        if (view_len > 1e-5) {
+            V = -cam_to_frag / view_len;
+        }
+    }
+
     // Luzes pontuais das lanternas do chunk (atenuacao com janela finita, secao 5.4).
-    vec3 point_sum = vec3(0.0);
-    int  lcount    = clamp(u_light_count, 0, MAX_CHUNK_LIGHTS);
-    float inv_r    = 1.0 / max(u_lantern_radius, 0.001);
+    vec3 point_sum  = vec3(0.0);
+    vec3 point_spec = vec3(0.0);
+    int  lcount     = clamp(u_light_count, 0, MAX_CHUNK_LIGHTS);
+    float inv_r     = 1.0 / max(u_lantern_radius, 0.001);
     for (int i = 0; i < lcount; ++i) {
         vec3  to_l = u_light_pos[i] - ps;
         float d    = length(to_l);
@@ -153,7 +175,11 @@ void main() {
             float q     = clamp(1.0 - (d * inv_r) * (d * inv_r), 0.0, 1.0);
             float att   = q * q;
             float ndl_p = max(dot(N, dir_l), 0.0);
-            point_sum  += u_light_color[i] * u_lantern_intensity * att * ndl_p;
+            vec3  l_col = u_light_color[i] * u_lantern_intensity * att;
+            point_sum  += l_col * ndl_p;
+            if (is_specular && ndl_p > 0.0) {
+                point_spec += l_col * blinn_phong(N, dir_l, V, shininess) * spec_str;
+            }
         }
     }
 
@@ -161,21 +187,13 @@ void main() {
     vec3  lit_rgb     = mix(tex.rgb * light_total, tex.rgb, emissive);
     float out_alpha   = tex.a;
 
-    if (is_water || is_glass) {
-        // Direcao de visao pixel-locked (do texel para a camera).
-        vec3  cam_to_frag = v_world_rel - v_local_pos + local_ps;
-        float view_len    = length(cam_to_frag);
-        vec3  V           = (view_len > 1e-5) ? (-cam_to_frag / view_len) : vec3(0.0, 1.0, 0.0);
-
-        // Brilho especular de Blinn-Phong do sol.
-        vec3 specular = vec3(0.0);
+    if (is_specular) {
+        // Brilho especular de Blinn-Phong (sol + lanternas).
+        vec3 specular = point_spec;
         if (u_sun_dir.y > 0.0 && ndotl > 0.0) {
-            vec3  L         = normalize(u_sun_dir);
-            vec3  H         = normalize(L + V);
-            float shininess = is_water ? 64.0 : 96.0;
-            float spec_str  = is_water ? 0.80 : 0.90;
-            float spec      = pow(max(dot(N, H), 0.0), shininess);
-            specular        = u_sun_color * sun_shadow * spec * spec_str;
+            vec3  L    = normalize(u_sun_dir);
+            float spec = blinn_phong(N, L, V, shininess);
+            specular  += u_sun_color * sun_shadow * spec * spec_str;
         }
 
         if (is_water) {
