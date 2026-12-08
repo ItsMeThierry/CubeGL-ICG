@@ -49,6 +49,7 @@ A comunicação entre `Backend` e `Client` ocorre exclusivamente por filas *thre
 ### Água transparente com Fresnel e reflexão especular de Blinn-Phong
 
 ![Reflexão especular e Fresnel na água, vidro e gelo](examples/reflexao-especular.png)
+![Demonstração em Video na água e gelo no ciclo dia-noite](examples/reflexao-especular.gif)
 
 ### Lanternas coloridas, emissão e luzes pontuais por chunk
 
