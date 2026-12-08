@@ -233,11 +233,11 @@ Durante o desenvolvimento do projeto, surgiram diversos desafios técnicos típi
 
 **Como melhorar:** implementar um *ray-march* curto na grade de voxels (ou *shadow cubemaps* de baixa resolução em cache para as lanternas ativas mais próximas), atenuando a contribuição pontual quando houver blocos opacos entre o texel `ps` e o centro da lanterna.
 
-### Alcance e nitidez das sombras com *Cascaded Shadow Maps* (CSM)
+### Vazamento de luz solar em cavernas cobertas
 
-**O que pode ser melhorado:** o *Shadow Map* atual cobre uma única região ortográfica de `±64` blocos ao redor do jogador; além dessa faixa, o sistema recorre ao *fallback* vertical do `Heightmap`, que não projeta sombras diagonais de montanhas ou árvores distantes.
+**O que pode ser melhorado:** em alguns pontos específicos dentro de cavernas completamente fechadas — principalmente próximo às camadas inferiores do mapa — ainda ocorre vazamento de luz solar sobre o chão ou paredes, com pequenas variações entre máquinas/drivers. Isso decorre do carregamento de chunks em esfera 3D (`World::update_loaded_region`), que pode deixar chunks de teto acima do jogador fora da área carregada ou fora da profundidade do *Shadow Map* quando ele desce muito, além de o `chunk.frag` usar apenas a leitura de `u_shadow` dentro do volume sem mascará-la pela oclusão do `Heightmap` e de variações na precisão de profundidade/`glPolygonOffset` entre GPUs.
 
-**Como melhorar:** dividir o *frustum* da câmera em 2 ou 3 cascatas de profundidade (por exemplo, uma cascata próxima *pixel-locked* de alta resolução e uma cascata distante cobrindo todo o raio de chunks), mantendo atualização por eventos para a cascata distante.
+**Como melhorar:** carregar toda a coluna vertical de chunks (formato cilíndrico no eixo Y) ao redor do jogador para garantir que o terreno acima das cavernas esteja sempre carregado e projete sombra no passe de profundidade, combinar a amostragem do *Shadow Map* com a verificação auxiliar de visibilidade do céu (`vis_sky` do `Heightmap`) em áreas subterrâneas e calibrar a faixa `near`/`far` e o *bias* de profundidade de forma mais estável entre diferentes drivers OpenGL.
 
 ### Ciclo dia/noite suave por *splines* e câmera cinematográfica
 
@@ -245,11 +245,11 @@ Durante o desenvolvimento do projeto, surgiram diversos desafios técnicos típi
 
 **Como melhorar:** implementar um módulo de curvas paramétricas (`Catmull-Rom` cíclica e `Bézier` quadrática/cúbica) para interpolar suavemente *keyframes* cromáticos de dia/noite, avaliar trajetórias parabólicas das partículas diretamente no *vertex shader* e adicionar um modo de câmera cinematográfica reparametrizada por comprimento de arco.
 
-### Otimização de geração paralela e envio de luzes por UBO
+### Corte da iluminação das lanternas nas bordas dos chunks
 
-**O que pode ser melhorado:** a geração e o *meshing* ocorrem sequencialmente em uma única *thread* de backend, e a lista de luzes pontuais é enviada por `glUniform3fv` a cada chunk desenhado.
+**O que pode ser melhorado:** especialmente à noite (quando não há luz do Sol), ao colocar várias lanternas próximas a uma divisa de chunks, o reflexo e a iluminação projetada no chão são cortados em linha reta exatamente na borda entre um chunk e outro. Isso acontece porque `ChunkRenderer::rebuild_chunk_lights()` limita cada chunk a no máximo `luzes_por_chunk` (`8`) lanternas ordenadas pela distância ao centro do respectivo chunk — logo, dois chunks vizinhos têm centros distintos e podem selecionar conjuntos diferentes de lanternas, gerando descontinuidade abrupta na fronteira.
 
-**Como melhorar:** distribuir tarefas independentes de geração e *meshing* em um *pool* de *worker threads* respeitando a imutabilidade da tabela de blocos e, no client, agrupar os dados de iluminação global e por chunk em *Uniform Buffer Objects* (UBOs) ou *Instanced/Multi-Draw* para reduzir chamadas à API OpenGL.
+**Como melhorar:** aumentar o limite de luzes ativas por subdivisão espacial (por exemplo, gerenciando listas por sub-chunks menores de `8×8×8` ou enviando uma lista maior via *Uniform Buffer Object* — UBO) ou aplicar um critério de agrupamento/atenuação que garanta que chunks adjacentes avaliem as mesmas lanternas próximas ao longo da borda compartilhada.
 
 ---
 
