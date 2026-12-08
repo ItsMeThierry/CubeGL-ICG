@@ -32,6 +32,7 @@ uniform float u_face_shading[6];
 uniform float u_emissive[256];
 uniform int   u_water_layer;
 uniform int   u_glass_layer;
+uniform int   u_ice_layer;
 
 uniform int   u_pixel_lock;
 uniform float u_texels_per_block;
@@ -92,6 +93,7 @@ void main() {
 
     bool  is_water = (layer_idx == u_water_layer);
     bool  is_glass = (layer_idx == u_glass_layer);
+    bool  is_ice   = (layer_idx == u_ice_layer);
     bool  is_cross = (v_face == 6);
     int   face_idx = is_cross ? 0 : clamp(v_face, 0, 5);
     vec3  geom_N   = FACE_NORMALS[face_idx];
@@ -149,10 +151,10 @@ void main() {
     vec3  ambient     = u_ambient_color * face_weight * mix(u_ambient_min, 1.0, vis_sky);
     vec3  sun         = u_sun_color * ndotl * sun_shadow;
 
-    bool  is_specular = (is_water || is_glass);
+    bool  is_specular = (is_water || is_glass || is_ice);
     vec3  V           = vec3(0.0, 1.0, 0.0);
-    float shininess   = is_water ? 64.0 : 96.0;
-    float spec_str    = is_water ? 0.80 : 0.90;
+    float shininess   = is_water ? 64.0 : (is_glass ? 96.0 : 48.0);
+    float spec_str    = is_water ? 0.80 : (is_glass ? 0.90 : 0.65);
     if (is_specular) {
         // Direcao de visao pixel-locked (do texel para a camera).
         vec3  cam_to_frag = v_world_rel - v_local_pos + local_ps;

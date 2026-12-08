@@ -57,6 +57,7 @@ bool ChunkRenderer::init(const char* chunk_vert_path,
 
     int water_layer = -1;
     int glass_layer = -1;
+    int ice_layer   = -1;
     BlockID bid = block_id::AR;
     if (block_find_id("agua", bid)) {
         const BlockInfo& bi = block_info(bid);
@@ -66,16 +67,20 @@ bool ChunkRenderer::init(const char* chunk_vert_path,
         const BlockInfo& bi = block_info(bid);
         if (bi.modelo != BlockModel::Nenhum) glass_layer = (int)bi.texTop;
     }
+    if (block_find_id("gelo", bid)) {
+        const BlockInfo& bi = block_info(bid);
+        if (bi.modelo != BlockModel::Nenhum) ice_layer = (int)bi.texTop;
+    }
 
-    query_uniforms(prog_, uni_, emissive_table, water_layer, glass_layer);
-    query_uniforms(prog_cutout_, uni_cutout_, emissive_table, water_layer, glass_layer);
+    query_uniforms(prog_, uni_, emissive_table, water_layer, glass_layer, ice_layer);
+    query_uniforms(prog_cutout_, uni_cutout_, emissive_table, water_layer, glass_layer, ice_layer);
 
     return true;
 }
 
 void ChunkRenderer::query_uniforms(GLuint prog, Uniforms& uni,
                                    const float* emissive_table,
-                                   int water_layer, int glass_layer) {
+                                   int water_layer, int glass_layer, int ice_layer) {
     uni.model            = glGetUniformLocation(prog, "u_model");
     uni.view             = glGetUniformLocation(prog, "u_view");
     uni.proj             = glGetUniformLocation(prog, "u_proj");
@@ -91,6 +96,7 @@ void ChunkRenderer::query_uniforms(GLuint prog, Uniforms& uni,
     uni.emissive         = glGetUniformLocation(prog, "u_emissive");
     uni.water_layer      = glGetUniformLocation(prog, "u_water_layer");
     uni.glass_layer      = glGetUniformLocation(prog, "u_glass_layer");
+    uni.ice_layer        = glGetUniformLocation(prog, "u_ice_layer");
     uni.pixel_lock         = glGetUniformLocation(prog, "u_pixel_lock");
     uni.texels_per_block   = glGetUniformLocation(prog, "u_texels_per_block");
     uni.tex_array          = glGetUniformLocation(prog, "u_atlas");
@@ -115,6 +121,7 @@ void ChunkRenderer::query_uniforms(GLuint prog, Uniforms& uni,
     glUniform1fv(uni.emissive, block_id::MAX_TEXTURES, emissive_table);
     glUniform1i(uni.water_layer, water_layer);
     glUniform1i(uni.glass_layer, glass_layer);
+    glUniform1i(uni.ice_layer, ice_layer);
     glUseProgram(0);
 }
 
