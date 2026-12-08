@@ -3,7 +3,6 @@
 layout(location = 0) in ivec3 a_pos;        // 0..32 (local no chunk)
 layout(location = 1) in int   a_face_uv;    // face + u + v empacotados
 layout(location = 2) in int   a_layer;      // camada do texture array
-layout(location = 3) in int   a_light;      // reservado no formato compacto
 
 uniform mat4 u_model;   // translate(chunk_origem - cam_pos)
 uniform mat4 u_view;    // view_rot (sem translacao)

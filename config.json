@@ -63,7 +63,7 @@
     "passos_direcao_por_dia": 180
   },
   "texturas": {
-    "pasta": "assets/texturas",
+    "pasta": "assets/textures/blocks",
     "salvar_atlas_debug": false
   }
 }

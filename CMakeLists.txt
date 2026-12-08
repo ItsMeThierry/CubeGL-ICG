@@ -65,7 +65,6 @@ set(BACKEND_SOURCES
     src/backend/caves.cpp
     src/backend/feature_placement.cpp
     src/backend/biome_features.cpp
-    src/backend/lighting.cpp
     src/backend/mesher.cpp
     src/backend/raycast.cpp
     src/backend/save.cpp

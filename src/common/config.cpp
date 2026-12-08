@@ -139,12 +139,6 @@ void read_face_weights_obj(const json& obj, FaceShading& fs) {
 }
 
 void read_lighting(const json& j, Config& out) {
-    // Retrocompatibilidade com "sombreamento_faces" da semana 1.
-    const json* legacy = nullptr;
-    if (get_section(j, "sombreamento_faces", legacy)) {
-        read_face_weights_obj(*legacy, out.face_shading);
-    }
-
     const json* ilum = nullptr;
     if (!get_section(j, "iluminacao", ilum)) return;
 
@@ -197,7 +191,7 @@ bool config_load(const char* path, Config& out) {
     read_int  (j, "janela", "largura", out.win_w);
     read_int  (j, "janela", "altura",  out.win_h);
     read_bool (j, "janela", "vsync",   out.vsync);
-    read_bool (j, "janela", "fullscreen", out.fullscreen);   // <-- novo
+    read_bool (j, "janela", "fullscreen", out.fullscreen);
     read_float(j, "janela", "fov",     out.fov);
 
     // jogador

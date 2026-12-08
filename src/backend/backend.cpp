@@ -30,27 +30,22 @@ bool Backend::init(const char* config_path) {
     if (selected_block_ == block_id::AR) {
         selected_block_ = block_id_or("pedra");
     }
-    world_ = World(cfg_);
 
     player_.speed       = cfg_.player_speed;
     player_.shift_mult  = cfg_.player_shift_mult;
     player_.sensitivity = cfg_.player_sensitivity;
+    player_.px          = 0.0f;
+    player_.pz          = 0.0f;
+    player_.py          = 0.0f;
     player_.yaw         = -90.0f;
     player_.pitch       = 0.0f;
-
-    generator_.init(cfg_);
-    const int h = generator_.surface_height_at(0, 0);
-    player_.px = 0.0f;
-    player_.pz = 0.0f;
-    player_.py = (float)(h + 10);
-    
-    time_of_day_  = cfg_.day_initial_t;
-    day_duration_ = cfg_.day_duration_s;
 
     save_system_.init(cfg_, 8);
 
     const auto& meta = save_system_.meta();
+
     if (meta.loaded_from_disk) {
+        cfg_.seed = meta.seed;
         time_of_day_ = meta.time_of_day;
         if (meta.player.valid) {
             player_.px    = meta.player.px;
@@ -60,6 +55,15 @@ bool Backend::init(const char* config_path) {
             player_.pitch = meta.player.pitch;
         }
     }
+
+    world_ = World(cfg_);
+
+    generator_.init(cfg_);
+    const int h = generator_.surface_height_at(0, 0);
+    if (!meta.loaded_from_disk) player_.py = (float)(h + 10);
+
+    time_of_day_  = cfg_.day_initial_t;
+    day_duration_ = cfg_.day_duration_s;
 
     update_raycast();
     publish_snapshot();
@@ -76,14 +80,12 @@ void Backend::start() {
 void Backend::stop() {
     if (!running_.exchange(false)) return;
     stop_requested_.store(true);
-
-    if (thread_.joinable()) thread_.join();
-    
     input_queue_.shutdown();
     mesh_queue_.shutdown();
     unload_queue_.shutdown();
     heightmap_queue_.shutdown();
     block_broken_queue_.shutdown();
+    if (thread_.joinable()) thread_.join();
     save_system_.flush_all(time_of_day_,
                            player_.px, player_.py, player_.pz,
                            player_.yaw, player_.pitch,
@@ -267,7 +269,7 @@ void Backend::edit_block(int wx, int wy, int wz, BlockID new_id) {
     const BlockID old_id = world_.get_block(wx, wy, wz);
     world_.set_block(wx, wy, wz, new_id);
     
-    if (new_id == block_id::AR && old_id != block_id::AR) {
+    if ((new_id == block_id::AR || new_id == block_id_or("agua")) && (old_id != block_id::AR || old_id != block_id_or("agua"))) {
         block_broken_queue_.push(BlockBrokenEvent{wx, wy, wz, old_id});
     }
 

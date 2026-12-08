@@ -104,12 +104,6 @@ inline int resolve_tex_layer(const BlockInfo& info, TexSlot slot) {
     return info.texUnique;
 }
 
-inline std::uint16_t vertex_light(const Chunk& chunk, int /*lx*/, int /*ly*/,
-                                  int /*lz*/) {
-    (void)chunk;
-    return 0;
-}
-
 // Produto vetorial (b - a) x (c - a). Usado para descobrir o winding.
 struct IVec3 { int x, y, z; };
 
@@ -131,6 +125,7 @@ inline void emit_quad(const Chunk& chunk, int lx, int ly, int lz,
                       const QuadDef& q, int layer,
                       BlockTransparency transp, bool no_shadow,
                       MeshData& out) {
+    (void)chunk;
     std::vector<Vertex>* verts_ptr = &out.opaque_vertices;
     std::vector<std::uint32_t>* idx_ptr = &out.opaque_indices;
     if (transp == BlockTransparency::Recortada) {
@@ -151,7 +146,6 @@ inline void emit_quad(const Chunk& chunk, int lx, int ly, int lz,
         v.pos_z   = (std::uint8_t)(lz + q.cz[k]);
         v.face_uv = pack_face_uv(q.light_dir, q.cu[k], q.cv[k], no_shadow);
         v.layer   = (std::uint8_t)layer;
-        v.light   = vertex_light(chunk, lx, ly, lz);
         verts.push_back(v);
     }
 

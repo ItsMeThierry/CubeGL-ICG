@@ -176,10 +176,6 @@ void ChunkRenderer::upload_one(GpuMesh& m,
     glEnableVertexAttribArray(2);
     glVertexAttribIPointer(2, 1, GL_UNSIGNED_BYTE, stride,
                            (void*)offsetof(Vertex, layer));
-    // light (u16) como inteiro
-    glEnableVertexAttribArray(3);
-    glVertexAttribIPointer(3, 1, GL_UNSIGNED_SHORT, stride,
-                           (void*)offsetof(Vertex, light));
 
     glBindVertexArray(0);
 

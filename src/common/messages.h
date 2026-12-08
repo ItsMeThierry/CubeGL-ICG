@@ -17,8 +17,7 @@
 //               bits 4-6: face (0..5 = cubo, 6 = cruz)
 //               bit  7:   semSombra (1 = nao projeta sombra)
 //   layer:    camada do GL_TEXTURE_2D_ARRAY.
-//   pad:      alinhamento a 4 bytes (futuro AO por vertice).
-//   light:    RGB + ceu, empacotado como o array de luz do chunk.
+//   pad:      alinhamento a 2 bytes (futuro AO por vertice).
 // ---------------------------------------------------------------------------
 
 #pragma pack(push, 1)
@@ -29,11 +28,10 @@ struct Vertex {
     std::uint8_t face_uv = 0;
     std::uint8_t layer = 0;
     std::uint8_t pad = 0;
-    std::uint16_t light = 0;
 };
 #pragma pack(pop)
 
-static_assert(sizeof(Vertex) == 8, "Vertex deve ter exatamente 8 bytes");
+static_assert(sizeof(Vertex) == 6, "Vertex deve ter exatamente 6 bytes");
 
 namespace face_index {
 constexpr int TOPO   = 0;
