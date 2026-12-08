@@ -56,7 +56,7 @@ A comunicação entre `Backend` e `Client` ocorre exclusivamente por filas *thre
 
 ### Interação com blocos, partículas instanciadas e HUD de debug
 
-![Raycast DDA, contorno do bloco, partículas e HUD](examples/interacao-hud.png)
+![Raycast DDA, contorno do bloco, partículas e HUD](examples/interacao-hud.gif)
 
 ### Skybox procedural, neblina cilíndrica e cavernas
 
