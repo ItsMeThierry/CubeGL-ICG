@@ -5,19 +5,13 @@
 #include <utility>
 #include <vector>
 
-// ---------------------------------------------------------------------------
 // Configuracao carregada de config.json.
-//
-// Campos das proximas partes (biomas em JSON, cavernas, ciclo dia/noite mais
-// completo) serao adicionados conforme forem necessarios. Chaves desconhecidas
-// no JSON sao ignoradas; chaves com tipo errado geram aviso e usam o default.
-// ---------------------------------------------------------------------------
+// Chaves desconhecidas sao ignoradas; tipos invalidos usam o default.
 
 // Parametros de um mapa de ruido 2D/3D.
 struct NoiseMapConfig {
     float frequency = 0.001f;
     int   octaves   = 4;
-    // Usados apenas por cavernas (semana 2), por ora nao lidos pelo gerador.
     float threshold = 0.0f;
     float epsilon   = 0.0f;
 };
@@ -31,9 +25,7 @@ struct NoiseConfig {
     NoiseMapConfig tunnels;
 };
 
-// Fatores de sombreamento por face (secao 5.3). A ordem dos campos segue a
-// convencao de face_index (topo, base, leste, oeste, sul, norte) apenas para
-// documentacao; no shader o mapeamento e feito por indice de face.
+// Fatores de sombreamento por face (ordem: topo, base, leste, oeste, sul, norte).
 struct FaceShading {
     float topo  = 1.0f;
     float base  = 0.5f;
@@ -83,7 +75,7 @@ struct Config {
     // fog
     float fog_start_relative = 0.6f;
 
-    // iluminacao local, texel snap e lanternas (secao 5.4)
+    // iluminacao local, texel snap e lanternas
     bool  pixel_lock        = true;
     int   texels_per_block  = 16;
     float ambient_min       = 0.04f;
@@ -92,19 +84,17 @@ struct Config {
     float lantern_intensity = 1.5f;
     FaceShading face_shading;
 
-    // shadow map (secao 5.5)
+    // shadow map
     bool  shadows_enabled     = true;
     int   shadow_resolution   = 2048;
     float shadow_range_blocks = 64.0f;
     float shadow_hysteresis   = 8.0f;
     int   shadow_sun_steps    = 180;
 
-    // texturas (secao 5.3)
+    // texturas
     std::string textures_dir     = "assets/texturas";
     bool        save_atlas_debug = false;
 };
 
-// Carrega o config.json do diretorio de trabalho. Se falhar, mantem os
-// defaults e imprime uma mensagem clara em stderr (RNF-08).
-// Retorna true se carregou com sucesso.
+// Carrega config.json; em caso de erro, mantem defaults e retorna false.
 bool config_load(const char* path, Config& out);

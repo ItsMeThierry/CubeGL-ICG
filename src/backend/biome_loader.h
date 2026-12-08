@@ -14,7 +14,7 @@ struct BiomeRange {
     bool contains(float v) const { return v >= min && v <= max; }
 };
 
-// Definicao de um bioma carregado de biomas/*.json (RF-04).
+// Definicao de um bioma carregado de biomas/*.json.
 struct Biome {
     std::string name             = "planicie";
     int         priority         = 0;

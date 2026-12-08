@@ -7,7 +7,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
-// Shadow map ortografico pixel-locked do sol (secao 5.5).
+// Shadow map ortografico pixel-locked do sol.
 // Redesenhado apenas por eventos: mudanca de passo do sol, histerese de
 // movimento do jogador ou carga/edicao/descarga de chunk dentro do volume.
 class ShadowMap {
@@ -28,7 +28,7 @@ public:
     // se a AABB do chunk intersectar o volume atual da luz.
     void notify_chunk_changed(const ChunkPos& cp);
 
-    // Retorna true se algum evento da secao 5.5 exige redesenho neste frame.
+    // Retorna true se algum evento exige redesenho neste frame.
     bool needs_redraw(const glm::vec3& player_pos,
                       int sun_step,
                       const glm::vec3& sun_dir) const;

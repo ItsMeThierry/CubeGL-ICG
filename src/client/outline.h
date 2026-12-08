@@ -3,7 +3,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
-// Contorno em wireframe (12 arestas) do bloco mirado pelo raycast (RF-23).
+// Contorno em wireframe (12 arestas) do bloco mirado pelo raycast.
 struct BlockOutline {
     GLuint program = 0;
     GLuint vao = 0;

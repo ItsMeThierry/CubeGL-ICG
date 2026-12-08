@@ -18,11 +18,9 @@
 #include <unordered_set>
 #include <vector>
 
-// ---------------------------------------------------------------------------
 // Backend: roda numa thread propria a ~60 ticks/s.
 // Dono do World, do Player, do tempo do dia, do Generator e do Mesher.
 // Comunica-se com o client apenas via filas e snapshot protegido por mutex.
-// ---------------------------------------------------------------------------
 class Backend {
 public:
     Backend();

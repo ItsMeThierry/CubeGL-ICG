@@ -180,7 +180,7 @@ InputState ClientApp::poll_input() {
 }
 
 void ClientApp::run() {
-    // Cores provisorias do ceu (semana 4 interpola do tempo do dia).
+    // Cores do ceu (zenite e horizonte).
     const glm::vec3 zenith(0.239f, 0.482f, 0.851f);
     const glm::vec3 horizon(0.749f, 0.890f, 1.000f);
 
@@ -193,7 +193,7 @@ void ClientApp::run() {
     const float fog_start       = std::max(0.0f, fog_relative * fog_border);
     const float fog_end         = std::max(fog_start + 1.0f, fog_border);
 
-    // Orcamento de uploads por frame (documento: "por exemplo, 4 chunks").
+    // Orcamento de uploads por frame.
     const int UPLOAD_BUDGET_PER_FRAME = 4;
 
     double last = glfwGetTime();
@@ -242,7 +242,7 @@ void ClientApp::run() {
         }
         particles_.update(dt);
 
-        // Direcao do sol quantizada e cores provisorias de dia/noite (Catmull-Rom entra na semana 3).
+        // Direcao do sol quantizada e cores de dia/noite.
         int sun_step = 0;
         glm::vec3 sun_dir = compute_sun_dir(snap.time_of_day,
                                             cfg_.shadow_sun_steps,

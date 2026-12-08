@@ -2,7 +2,7 @@
 
 #include "world.h"
 
-// Resultado do raycast DDA (secao 4.6).
+// Resultado do raycast DDA.
 // (bx, by, bz) = voxel atingido.
 // face         = indice da face atingida (face_index::*), ou -1 se a origem
 //                ja estiver dentro de um bloco solido.
@@ -15,7 +15,7 @@ struct RaycastHit {
 };
 
 // Algoritmo DDA 3D (Amanatides & Woo) em grade de voxels unitarios.
-// Ignora Ar e Agua (secao 4.6).
+// Ignora Ar e Agua.
 RaycastHit raycast_dda(const World& world,
                        float ox, float oy, float oz,
                        float dx, float dy, float dz,

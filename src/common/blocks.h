@@ -54,7 +54,7 @@ struct BlockInfo {
 
     float emissao = 0.0f; // 0..1
 
-    // Campos derivados (secao 4.2)
+    // Campos derivados
     bool ocluiVizinhos = false; // opaco && modelo == Cubo
     bool bloqueiaCeu   = false; // opaco
 
@@ -79,9 +79,8 @@ struct TextureLayerInfo {
     float       emissao = 0.0f;
 };
 
-// Carrega todos os .json de `blocks_dir`, valida campos e texturas em
-// `textures_dir` (PNGs de `texels_per_block` x `texels_per_block`), e monta
-// a tabela somente-leitura. Deve ser chamada antes de iniciar as threads.
+// Carrega os .json de `blocks_dir`, valida campos/texturas e monta a tabela.
+// Deve ser chamada antes de iniciar as threads.
 bool blocks_init(const std::string& blocks_dir = "blocos",
                  const std::string& textures_dir = "assets/texturas",
                  int texels_per_block = 16,

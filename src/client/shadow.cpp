@@ -30,7 +30,7 @@ bool ShadowMap::init(const Config& cfg) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24,
                  resolution_, resolution_, 0,
                  GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-    // Sem PCF (secao 5.5): GL_NEAREST mantem bordas alinhadas aos texels.
+    // Sem PCF: GL_NEAREST mantem bordas alinhadas aos texels.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -111,7 +111,7 @@ void ShadowMap::begin_pass(const glm::vec3& player_pos,
         : glm::vec3(0.0f, 1.0f, 0.0f);
 
     // Arredonda o centro do volume em espaco de luz para multiplos de 1/16 de bloco
-    // (texel_world_), estabilizando as sombras ao mover a camera (secao 5.5).
+    // (texel_world_), estabilizando as sombras ao mover a camera.
     const glm::mat4 light_rot = glm::lookAt(glm::vec3(0.0f), -L, world_up);
     glm::vec4 lp = light_rot * glm::vec4(player_pos, 1.0f);
     lp.x = std::floor(lp.x / texel_world_) * texel_world_;

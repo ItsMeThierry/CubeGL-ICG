@@ -7,18 +7,10 @@
 #include <cstdint>
 #include <vector>
 
-// ---------------------------------------------------------------------------
-// Vertice compacto do mesh de chunk (secao 5.2 do documento), 8 bytes.
-//
-//   pos:      coordenada LOCAL dentro do chunk, 0..32 (cabe em uint8).
-//   face_uv:  byte empacotado:
-//               bits 0-1: u (0..1)
-//               bits 2-3: v (0..1)
-//               bits 4-6: face (0..5 = cubo, 6 = cruz)
-//               bit  7:   semSombra (1 = nao projeta sombra)
-//   layer:    camada do GL_TEXTURE_2D_ARRAY.
-//   pad:      alinhamento a 2 bytes (futuro AO por vertice).
-// ---------------------------------------------------------------------------
+// Vertice compacto do mesh de chunk (6 bytes).
+//   pos:     coordenada local dentro do chunk (0..32).
+//   face_uv: bits 0-1: u, bits 2-3: v, bits 4-6: face (0..5 cubo, 6 cruz), bit 7: semSombra.
+//   layer:   camada do GL_TEXTURE_2D_ARRAY.
 
 #pragma pack(push, 1)
 struct Vertex {
@@ -27,11 +19,10 @@ struct Vertex {
     std::uint8_t pos_z = 0;
     std::uint8_t face_uv = 0;
     std::uint8_t layer = 0;
-    std::uint8_t pad = 0;
 };
 #pragma pack(pop)
 
-static_assert(sizeof(Vertex) == 6, "Vertex deve ter exatamente 6 bytes");
+static_assert(sizeof(Vertex) == 5, "Vertex deve ter exatamente 5 bytes");
 
 namespace face_index {
 constexpr int TOPO   = 0;
@@ -53,15 +44,6 @@ inline int unpack_face(std::uint8_t fu)     { return (fu >> 4) & 0x7; }
 inline int unpack_u(std::uint8_t fu)        { return fu & 0x3; }
 inline int unpack_v(std::uint8_t fu)        { return (fu >> 2) & 0x3; }
 inline bool unpack_no_shadow(std::uint8_t fu) { return ((fu >> 7) & 0x1) != 0; }
-
-inline std::uint16_t pack_light(int r, int g, int b, int sky) {
-    return (std::uint16_t)((r & 0xF) | ((g & 0xF) << 4) |
-                           ((b & 0xF) << 8) | ((sky & 0xF) << 12));
-}
-
-// ---------------------------------------------------------------------------
-// Mensagens
-// ---------------------------------------------------------------------------
 
 struct InputState {
     float move_forward = 0.0f;

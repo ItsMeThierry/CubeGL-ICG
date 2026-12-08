@@ -117,7 +117,7 @@ void Hud::draw_crosshair(int width, int height) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
-    // Inversao de cor: visivel sobre qualquer fundo (RF-22).
+    // Inversao de cor: visivel sobre qualquer fundo.
     glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ZERO);
 
     glBindVertexArray(cross_vao);

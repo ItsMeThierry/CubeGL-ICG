@@ -15,10 +15,6 @@
 #include <cstdio>
 #include <vector>
 
-// ===========================================================================
-// ChunkRenderer
-// ===========================================================================
-
 ChunkRenderer::ChunkRenderer() = default;
 ChunkRenderer::~ChunkRenderer() { destroy(); }
 

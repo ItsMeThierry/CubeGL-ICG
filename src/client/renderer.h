@@ -34,13 +34,11 @@ struct LightingParams {
     float     shadow_bias = 1.0f / 16.0f;
 };
 
-// ---------------------------------------------------------------------------
 // Renderer dos chunks. Um VAO/VBO/EBO por mesh (opaco e transparente) por
 // chunk. Faz upload a partir de ChunkMeshUpdate, libera em ChunkUnload e
 // desenha com frustum culling.
 //
 // Roda SOMENTE na thread principal (contexto OpenGL).
-// ---------------------------------------------------------------------------
 class ChunkRenderer {
 public:
     ChunkRenderer();

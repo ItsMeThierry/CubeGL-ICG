@@ -5,8 +5,8 @@
 #include <glad/glad.h>
 
 // Textura toroidal 2D (GL_R16UI) com a altura da superficie das colunas
-// ao redor do jogador. Usada para escurecer cavernas/telhados (vis_sky) e
-// como fallback da sombra do sol fora do shadow map (RF-14).
+// ao redor do jogador. Usada para escurecer cavernas/telhados e como
+// fallback da sombra do sol fora do shadow map.
 class Heightmap {
 public:
     Heightmap() = default;

@@ -98,8 +98,6 @@ void World::update_loaded_region(float px, float py, float pz,
 
     const int r       = cfg_.chunk_radius;
     const int r2      = r * r;
-    const int unload_r  = r + 1;
-    const int unload_r2 = unload_r * unload_r;
 
     const int pcx = floor_div((int)std::floor(px), world_const::CHUNK_SIZE);
     const int pcy = floor_div((int)std::floor(py), world_const::CHUNK_SIZE);

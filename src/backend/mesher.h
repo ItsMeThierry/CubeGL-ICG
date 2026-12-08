@@ -8,19 +8,9 @@
 #include <cstdint>
 #include <vector>
 
-// ---------------------------------------------------------------------------
-// Mesher: gera os buffers de vertices/indices de um chunk.
-//
-// Duas responsabilidades:
-//   1. build_chunk_mesh(): monta o mesh opaco e o transparente de um chunk,
-//      consultando os vizinhos nas bordas (secao 5.2 do documento).
-//   2. compute_affected_chunks(): dado um bloco editado, devolve o conjunto
-//      de chunks cujo mesh precisa ser refeito (RF-14). Inclui o proprio
-//      chunk e vizinhos quando o bloco esta na borda ou a luz mudou.
-//
-// Roda SOMENTE na thread do backend. O client so recebe o resultado pronto
-// via ChunkMeshUpdate.
-// ---------------------------------------------------------------------------
+// Mesher: gera os buffers de vertices e indices de um chunk na thread do backend.
+//   build_chunk_mesh(): monta os meshes opaco, recortado e translucido.
+//   compute_affected_chunks(): retorna os chunks que precisam de remesh apos edicao.
 
 struct MeshData {
     std::vector<Vertex>        opaque_vertices;
@@ -50,12 +40,8 @@ class Mesher {
 public:
     Mesher() = default;
 
-    // Monta o mesh do chunk `cp`, que deve estar carregado em `world`.
-    // Se o chunk nao existir, devolve um MeshData vazio.
-    //
-    // Vizinhos ausentes sao tratados como "face invisivel" (o documento diz
-    // que a face e omitida nesse caso) e o chunk e marcado needsMesh de novo
-    // pelo backend quando o vizinho carregar.
+    // Monta o mesh do chunk `cp` (vazio se nao existir).
+    // Vizinhos ausentes sao tratados como face invisivel ate carregarem.
     MeshData build_chunk_mesh(const World& world, const ChunkPos& cp) const;
 
     // Dado um bloco alterado em (wx, wy, wz), preenche `out` com os chunks
@@ -65,8 +51,6 @@ public:
     //  - o chunk do bloco sempre entra;
     //  - se o bloco esta na borda do chunk (indice local 0 ou 31 em qualquer
     //    eixo), os chunks vizinhos daquela face entram;
-    //  - se a luz pode ter mudado (bloco emissor ou bloco opaco removido/
-    //    colocado), os vizinhos tambem entram (a luz atravessa a borda).
     void compute_affected_chunks(const World& world,
                                  int wx, int wy, int wz,
                                  std::vector<ChunkPos>& out) const;

@@ -196,10 +196,6 @@ inline void emit_quad(const Chunk& chunk, int lx, int ly, int lz,
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// neighbor_block
-// ---------------------------------------------------------------------------
-
 BlockID Mesher::neighbor_block(const Chunk& self,
                                const Chunk* const neighbors[6],
                                int lx, int ly, int lz,
@@ -222,10 +218,6 @@ BlockID Mesher::neighbor_block(const Chunk& self,
     if (nz < 0) nz = S - 1; else if (nz >= S) nz = 0;
     return (BlockID)nb->get(nx, ny, nz);
 }
-
-// ---------------------------------------------------------------------------
-// build_chunk_mesh
-// ---------------------------------------------------------------------------
 
 MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const {
     MeshData out;
@@ -309,10 +301,6 @@ MeshData Mesher::build_chunk_mesh(const World& world, const ChunkPos& cp) const 
 
     return out;
 }
-
-// ---------------------------------------------------------------------------
-// compute_affected_chunks
-// ---------------------------------------------------------------------------
 
 void Mesher::compute_affected_chunks(const World& /*world*/,
                                      int wx, int wy, int wz,

@@ -8,9 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-// World: dono dos chunks carregados. Somente a thread do backend acessa.
-// Nesta parte (semana 1) NAO ha geracao nem persistencia: os chunks sao
-// criados vazios. A geracao entra na Parte 3; o save/load, na semana 4.
+// World: armazena os chunks carregados (acesso exclusivo da thread do backend).
 
 class World {
 public:
@@ -20,8 +18,7 @@ public:
     // Retorna AR se o chunk nao estiver carregado (borda do mundo carregado).
     BlockID get_block(int wx, int wy, int wz) const;
 
-    // Escreve um bloco. Marca o chunk como dirty e needsMesh.
-    // Nao atualiza a luz (isso e da parte de iluminacao).
+    // Escreve um bloco e marca o chunk como dirty e needsMesh.
     void set_block(int wx, int wy, int wz, BlockID id);
 
     // Acesso direto ao chunk (pode ser nullptr).
@@ -56,8 +53,7 @@ public:
         return chunks_;
     }
 
-    // Calcula o heightmap (bloco opaco mais alto + 1) para as 32x32 colunas
-    // de (cx, cz). Ordem x + z * 32. Usado para iluminacao no client (RF-14).
+    // Calcula o heightmap (bloco opaco mais alto + 1) das 32x32 colunas de (cx, cz).
     void compute_column_heightmap(
         std::int16_t cx, std::int16_t cz,
         std::array<std::uint16_t,
